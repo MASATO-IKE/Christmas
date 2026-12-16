@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>おごりレース</title>
+<meta name="claude:search" content="動物のレースで、おごる人を決めるパーティーゲーム。2〜10人の名前を入れて走らせ、遅かった人がおごり。おごる人数の指定やおまかせ、金額の計算、一発逆転カード付き。">
+<style>
+:root {
+  --sun: #ffc629;
+  --indigo: #2b1d5c;
+  --deep: #170d38;
+  --red: #e8321a;
+  --chalk: #fffaf0;
+  --clay: #c9683c;
+  --pop: "HGPSoeiKakupoptai", "HGP創英角ﾎﾟｯﾌﾟ体", "Hiragino Kaku Gothic StdN", "Hiragino Sans", "BIZ UDPGothic", sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; background: var(--sun); color: var(--indigo);
+  font: 600 17px/1.6 "Hiragino Sans", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+  word-break: auto-phrase; overflow-x: clip; touch-action: manipulation;
+}
+[hidden] { display: none !important; }
+h1, h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 4px solid var(--red); outline-offset: 3px; }
+
+/* ---- 準備の画面 ---- */
+#setup { max-width: 620px; margin: 0 auto; padding: 18px 16px 32px; }
+h1 { font: 800 clamp(46px, 14vw, 84px)/1.05 var(--pop); letter-spacing: -.02em; }
+.intro { margin-top: 6px; }
+.parade {
+  margin: 14px -16px 20px; padding: 10px 8px; min-height: 66px;
+  background: var(--clay); border-block: 5px solid var(--chalk);
+  display: flex; justify-content: space-around; font-size: clamp(22px, 7.4vw, 38px); line-height: 1.2;
+}
+.parade span { display: block; transform: scaleX(-1); }
+fieldset { border: 0; margin: 0 0 20px; padding: 0; }
+legend, .label { padding: 0; font-size: 19px; font-weight: 800; }
+.count { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.step { display: flex; align-items: center; gap: 12px; }
+.step button { width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--indigo); color: #fff; font-size: 25px; line-height: 1; }
+.step button:disabled { background: #b59a55; cursor: default; }
+.step output { font: 800 26px/1 var(--pop); min-width: 2.6em; text-align: center; }
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.names label { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 4px; }
+.names span { font-size: 27px; line-height: 1; transform: scaleX(-1); text-align: center; }
+input[type=text] { width: 100%; height: 46px; border: 0; border-radius: 6px; padding: 0 10px; background: var(--chalk); font-size: 16px; }
+input[type=text]::placeholder { color: #7b7096; font-weight: 400; }
+input[aria-invalid=true] { box-shadow: 0 0 0 4px var(--red); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chips input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chips span { display: grid; place-items: center; min-width: 52px; height: 46px; padding: 0 14px; border-radius: 6px; background: var(--chalk); cursor: pointer; }
+.chips input:checked + span { background: var(--indigo); color: #fff; }
+.chips input:focus-visible + span { outline: 4px solid var(--red); outline-offset: 2px; }
+.money { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; margin-top: 8px; max-width: 260px; }
+.check { display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: center; }
+.check input { width: 28px; height: 28px; accent-color: var(--indigo); }
+.small { font-size: 15px; font-weight: 400; }
+#err { color: #a31200; min-height: 1.6em; }
+.go { width: 100%; border: 0; border-radius: 10px; padding: 16px; background: var(--red); color: #fff; font: 800 29px/1.3 var(--pop); box-shadow: 0 6px 0 #94190a; }
+.go:active { transform: translateY(5px); box-shadow: 0 1px 0 #94190a; }
+.plain { background: none; border: 0; padding: 12px 0; text-decoration: underline; text-underline-offset: 5px; }
+.soundrow { margin-top: 18px; }
+
+/* ---- レースの画面 ---- */
+#stage { position: fixed; inset: 0; background: var(--deep); color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.bar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 4px 14px; z-index: 3; }
+.bar button { background: rgba(23, 13, 56, .72); border: 0; border-radius: 999px; padding: 8px 16px; font-size: 14px; color: #fff; }
+#call {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; min-height: 74px; padding: 12px 16px;
+  display: grid; place-items: center; text-align: center; background: var(--indigo); border-top: 5px solid var(--sun);
+  font-size: clamp(18px, 4.9vw, 28px); font-weight: 800; line-height: 1.35; text-wrap: balance;
+}
+#over { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 52px 16px 20px; text-align: center; overflow: auto; pointer-events: none; }
+#over > * { pointer-events: auto; }
+.big { font: 800 clamp(80px, 34vw, 240px)/1 var(--pop); color: var(--sun); -webkit-text-stroke: 10px var(--red); paint-order: stroke fill; }
+.shout { font: 800 clamp(56px, 17vw, 120px)/1.15 var(--pop); color: #fff; -webkit-text-stroke: 8px var(--red); paint-order: stroke fill; text-wrap: balance; }
+.panel { width: min(100%, 560px); background: var(--chalk); color: var(--indigo); border-radius: 14px; padding: 22px 18px; }
+.panel h2 { font: 800 clamp(27px, 8vw, 42px)/1.25 var(--pop); text-wrap: balance; }
+.panel p { margin-top: 8px; }
+.slot { font: 800 clamp(84px, 30vw, 150px)/1.1 var(--pop); color: var(--red); }
+.draws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.draws button { aspect-ratio: 3/4; max-height: 190px; border: 5px solid var(--indigo); border-radius: 10px; background: repeating-linear-gradient(45deg, var(--red) 0 14px, #ff6a3c 14px 28px); color: #fff; font: 800 52px/1 var(--pop); }
+.payers { display: grid; gap: 8px; margin: 14px 0; }
+.payer { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; text-align: left; background: var(--sun); border-radius: 8px; padding: 8px 14px; }
+.payer i { font-style: normal; font-size: 40px; line-height: 1.1; text-align: center; transform: scaleX(-1); }
+.payer b { font: 800 25px/1.2 var(--pop); overflow-wrap: anywhere; }
+.payer em { font-style: normal; font-size: 20px; font-weight: 800; }
+.many .payer { padding: 3px 12px; } .many .payer i { font-size: 27px; } .many .payer b { font-size: 20px; }
+.rank { font-size: 15px; font-weight: 400; }
+.ends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.ends button { border: 0; border-radius: 8px; padding: 14px 8px; background: var(--indigo); color: #fff; }
+.ends button:first-child { background: var(--red); }
+@media (min-width: 700px) { .names { gap: 10px 24px; } #setup { padding-top: 30px; } }
+@media (max-height: 520px) { #call { min-height: 46px; padding: 5px 12px; } }
+</style>
+</head>
+<body>
+<main id="setup"></main>
+<section id="stage" hidden aria-label="レース">
+  <canvas id="cv" aria-hidden="true"></canvas>
+  <div class="bar"><button id="quit" type="button">やめる</button><button id="mute" type="button">音を消す</button></div>
+  <div id="call" aria-live="polite"></div>
+  <div id="over" aria-live="assertive"></div>
+</section>
+
+<script>
+"use strict";
+const MIN = 2, MAX = 10, KEY = "ogori-race-v1";
+const ANIMALS = [["🐇", "うさぎ"], ["🐢", "かめ"], ["🐖", "ぶた"], ["🐎", "うま"], ["🐕", "いぬ"], ["🐈", "ねこ"], ["🐘", "ぞう"], ["🐏", "ひつじ"], ["🐓", "にわとり"], ["🐅", "とら"]];
+const COLORS = ["#ff8fb1", "#4fc27a", "#ffb3a0", "#c98a4b", "#f2d16b", "#ff9f43", "#8fb7e8", "#e9e2cf", "#ff5d4a", "#ffc629"];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const rnd = (a, b) => a + Math.random() * (b - a);
+const int = n => Math.floor(Math.random() * n);
+const any = a => a[int(a.length)];
+const range = n => [...Array(n).keys()];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = int(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* ================= 決め方 ================= */
+// 着順は、どの並びも同じ確率。名前や動物による有利・不利はない
+const drawOrder = n => shuffle(range(n));
+// おまかせのときは 1人〜(参加人数-1)人 のどれかが同じ確率
+const drawCount = (n, pick) => pick ? clamp(pick, 1, n - 1) : 1 + int(n - 1);
+function twistCards(n, k) { return shuffle(["swap", k < n - 1 ? "join" : "none", "none"]); }
+// 一発逆転カードの結果。おごる人数は必ず 1人以上・全員未満のまま
+function applyTwist(card, order, payers) {
+  const safe = order.filter(p => !payers.includes(p)), last = order.at(-1), target = any(safe);
+  if (card === "swap") return { target, payers: payers.map(p => p === last ? target : p) };
+  if (card === "join" && safe.length > 1) return { target, payers: [...payers, target] };
+  return { target: null, payers };
+}
+// 割り切れない端数は、着順がいちばん下のおごる人が払う
+function split(total, count) {
+  const each = Math.floor(total / count);
+  return range(count).map(i => i === count - 1 ? total - each * (count - 1) : each);
+}
+
+/* ================= 保存 ================= */
+const fresh = () => ({ names: Array(4).fill(""), pick: 0, total: "", twist: true });
+function load() {
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY));
+    if (c && Array.isArray(c.names) && c.names.length >= MIN && c.names.length <= MAX)
+      return { names: c.names.map(String), pick: clamp(c.pick | 0, 0, c.names.length - 1), total: String(c.total || ""), twist: !!c.twist };
+  } catch (e) { /* 保存がなければ新しく始める */ }
+  return fresh();
+}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* 保存できなくても遊べる */ } };
+let C = load(), spare = [];
+const nameOf = i => C.names[i] || ANIMALS[i][1];
+
+/* ================= 音 ================= */
+const snd = { ctx: null, out: null, on: true, silent: null, music: null };
+// 無音の短い音声。古いiPhoneで、音の扱いを「音楽の再生」に切り替えるために流し続ける
+function silentUrl() {
+  const n = 22050, b = new DataView(new ArrayBuffer(44 + n));
+  const txt = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, "RIFF"); b.setUint32(4, 36 + n, true); txt(8, "WAVEfmt "); b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, 22050, true); b.setUint32(28, 22050, true);
+  b.setUint16(32, 1, true); b.setUint16(34, 8, true); txt(36, "data"); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  let s = "";
+  for (let i = 0; i < b.byteLength; i++) s += String.fromCharCode(b.getUint8(i));
+  return "data:audio/wav;base64," + btoa(s);
+}
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// 必ず「押した瞬間」に呼ぶ。消音モードでも、音量を上げれば鳴るようにする
+function unlock() {
+  if (!snd.on) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { /* 対応していない機種 */ }
+  try {
+    if (isIOS) {
+      if (!snd.silent) {
+        snd.silent = new Audio(silentUrl());
+        snd.silent.loop = true;
+        snd.silent.setAttribute("playsinline", "");
+      }
+      const p = snd.silent.play();
+      if (p) p.catch(() => {});
+    }
+    if (!snd.ctx) {
+      snd.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = snd.ctx.createDynamicsCompressor();
+      snd.out = snd.ctx.createGain();
+      snd.out.gain.value = .9;
+      snd.out.connect(comp).connect(snd.ctx.destination);
+    }
+    if (snd.ctx.state !== "running") snd.ctx.resume().catch(() => {});
+  } catch (e) { /* 音が出せない環境では無音で続ける */ }
+}
+function rest() {
+  if (snd.silent) snd.silent.pause();
+  if (snd.ctx && snd.ctx.state === "running") snd.ctx.suspend().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => document.hidden ? rest() : snd.ctx && unlock());
+document.addEventListener("pointerdown", () => snd.ctx && snd.ctx.state !== "running" && unlock());
+
+function tone(f, at = 0, len = .15, vol = .2, type = "triangle", to = 0) {
+  if (!snd.on || !snd.ctx || snd.ctx.state !== "running") return;
+  const t = Math.max(snd.ctx.currentTime, 0) + at, o = snd.ctx.createOscillator(), g = snd.ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + len);
+  o.connect(g).connect(snd.out);
+  o.start(t); o.stop(t + len + .02);
+}
+let noiseBuf;
+function hiss(at = 0, len = .2, vol = .3, freq = 1200, kind = "bandpass") {
+  if (!snd.on || !snd.ctx || snd.ctx.state !== "running") return;
+  if (!noiseBuf) {
+    noiseBuf = snd.ctx.createBuffer(1, snd.ctx.sampleRate, snd.ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = snd.ctx.currentTime + at, s = snd.ctx.createBufferSource(), f = snd.ctx.createBiquadFilter(), g = snd.ctx.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = kind; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(.001, t + len);
+  s.connect(f).connect(g).connect(snd.out);
+  s.start(t); s.stop(t + len + .02);
+}
+const fx = {
+  beep: () => tone(523, 0, .22, .35, "square"),
+  start: () => { tone(1046, 0, .7, .35, "square"); hiss(0, .5, .4, 3000); },
+  rocket: () => { hiss(0, .9, .5, 700); tone(160, 0, .8, .25, "sawtooth", 900); },
+  fall: () => { tone(700, 0, .35, .25, "square", 90); hiss(.3, .25, .5, 200, "lowpass"); },
+  nap: () => { tone(300, 0, .5, .2, "sine", 180); tone(300, .6, .5, .15, "sine", 160); },
+  thunder: () => { hiss(0, 1.5, .9, 300, "lowpass"); hiss(0, .15, .6, 4000); },
+  goal: () => [784, 1046].forEach((f, i) => tone(f, i * .08, .25, .25, "square")),
+  heart: () => { tone(70, 0, .18, .7, "sine", 45); tone(62, .22, .2, .6, "sine", 40); },
+  roll: s => { for (let t = 0; t < s; t += .05) hiss(t, .06, .12 + .25 * t / s, 420); },
+  crash: () => { hiss(0, 1.4, .5, 5200, "highpass"); tone(90, 0, .5, .6, "sine", 40); },
+  fanfare: () => [[523, 0], [523, .14], [523, .28], [698, .42], [880, .7], [1046, .9]].forEach(([f, t], i) => { tone(f, t, i > 3 ? .6 : .13, .25, "square"); tone(f * .75, t, i > 3 ? .6 : .13, .15); }),
+  sad: () => [392, 370, 349, 330].forEach((f, i) => tone(f, i * .34, i === 3 ? 1.1 : .3, .25, "sawtooth", i === 3 ? 300 : 0)),
+  coin: () => { tone(988, 0, .08, .18, "square"); tone(1319, .08, .35, .18, "square"); },
+  boom: () => { hiss(0, .5, .35, 500, "lowpass"); hiss(.1, .5, .12, 5000); }
+};
+// 運動会でおなじみの「天国と地獄」（オッフェンバック作曲・著作権の期間は終了）
+const NOTE = { C: 523, D: 587, E: 659, F: 698, G: 784, A: 880, B: 988, c: 1046 };
+const TUNE = "C---DFEDG-G-GAEFD-D-DFEDCcBAGFED" + "C---DFEDG-G-GAEFD-D-DFEDCGDEC-C-";
+const BASS = [131, 98, 131, 131, 98, 98, 131, 98, 131, 98, 131, 131, 98, 98, 98, 131];
+function musicOn() {
+  musicOff();
+  const m = snd.music = { i: 0, next: 0, beat: .2, timer: 0 };
+  m.timer = setInterval(() => {
+    if (!snd.ctx || snd.ctx.state !== "running") return;
+    const now = snd.ctx.currentTime;
+    if (m.next < now) m.next = now + .05;
+    while (m.next < now + .25) {
+      const k = m.i % 64, n = NOTE[TUNE[k]], at = m.next - now;
+      if (n) { const long = TUNE[k + 1] === "-"; tone(n, at, long ? .32 : .17, .13, "square"); tone(n / 2, at, .15, .09); }
+      const b = BASS[k >> 2];
+      if (k % 2 === 0) tone(b, at, .16, .3); else tone(b * 2.5, at, .07, .09);
+      hiss(at, .04, k % 2 ? .12 : .05, 6000, "highpass");
+      m.next += m.beat; m.i++;
+    }
+  }, 60);
+}
+function musicOff() { if (snd.music) clearInterval(snd.music.timer); snd.music = null; }
+
+/* ================= レースの組み立て ================= */
+const DT = 1 / 30;
+function makeRace(order, pick) {
+  const n = order.length, border = pick ? n - pick : n - 1; // この順位の手前が「写真判定」になる
+  const T = Array(n), ev = range(n).map(() => []);
+  let t = 13.5;
+  order.forEach((p, r) => { if (r) t += r === border ? .13 : rnd(.28, .62); T[p] = t; });
+  const storm = { t: rnd(5.8, 7), hit: shuffle(range(n)).slice(0, Math.ceil(n / 3)) };
+  const pos = range(n).map(p => {
+    const free = (a, b) => ev[p].every(e => b < e.a - .5 || a > e.b + .5);
+    if (storm.hit.includes(p)) ev[p].push({ type: "fall", a: storm.t + .05, b: storm.t + 1.1, storm: true });
+    const want = 1 + int(2);
+    for (let i = 0, k = 0; k < want && i < 30; i++) {
+      const type = any(["rocket", "rocket", "fall", "nap"]), a = rnd(2, T[p] * .83 - 1.4), b = a + { rocket: 1.1, fall: 1, nap: 1.4 }[type];
+      if (free(a, b)) { ev[p].push({ type, a, b }); k++; }
+    }
+    ev[p].sort((x, y) => x.a - y.a);
+    const ph = range(3).map(() => rnd(0, 7)), steps = Math.ceil(T[p] / DT), d = [0];
+    for (let i = 1; i <= steps; i++) {
+      const s = i * DT, e = ev[p].find(q => s >= q.a && s <= q.b);
+      let v = 1 + .2 * Math.sin(s * .9 + ph[0]) + .14 * Math.sin(s * 1.7 + ph[1]) + .1 * Math.sin(s * 3.1 + ph[2]);
+      if (e) v = { rocket: 2.3, fall: .05, nap: .08 }[e.type];
+      d.push(d[i - 1] + v * Math.min(1, s / .8));
+    }
+    // ゴールの時刻 T ちょうどに 1 になるようにそろえる
+    const f = T[p] / DT, i = Math.floor(f), end = i < steps ? d[i] + (d[i + 1] - d[i]) * (f - i) : d[steps];
+    return d.map(x => x / end);
+  });
+  return { order, T, ev, pos, storm, border, slow: [order[border - 1], order[border]] };
+}
+function posAt(R, p, t) {
+  if (t >= R.T[p]) return 1 + .05 * (1 - Math.exp(-(t - R.T[p]) * 2));
+  const f = Math.max(0, t) / DT, i = Math.floor(f), a = R.pos[p];
+  return i + 1 < a.length ? Math.min(1, a[i] + (a[i + 1] - a[i]) * (f - i)) : 1;
+}
+
+/* ================= 描画 ================= */
+const cv = $("#cv"), g = cv.getContext("2d");
+let W = 0, H = 0, DPR = 1, V = null, raf = 0, lastNow = 0;
+const sprites = {};
+function sprite(ch, size) {
+  const key = ch + size + DPR;
+  if (!sprites[key]) {
+    const c = document.createElement("canvas"), s = Math.ceil(size * 1.4 * DPR);
+    c.width = c.height = s;
+    const x = c.getContext("2d");
+    x.font = `${size * DPR}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText(ch, s / 2, s / 2 + size * DPR * .05);
+    sprites[key] = c;
+  }
+  return sprites[key];
+}
+function resize() {
+  DPR = Math.min(devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+}
+addEventListener("resize", () => { if (!$("#stage").hidden) resize(); });
+
+function newView(n) {
+  return { mode: "wait", n, R: null, t: 0, clock: 0, left: -.04, win: .2, ground: 0, rate: 1, zoom: 1, shake: 0, flash: 0, parts: [], words: [], place: {}, fired: new Set(), leader: -1, leadAt: 0, beat: 0, slowSaid: false, done: null, burst: 0, boom: 0 };
+}
+const layout = () => {
+  const top = Math.max(96, H * .2), bottom = H - $("#call").offsetHeight;
+  const lane = Math.min(110, (bottom - top) / V.n);
+  return { top: bottom - lane * V.n, lane, bottom, label: clamp(W * .2, 70, 150), size: clamp(lane * .68, 22, 62) };
+};
+const laneY = (L, p) => L.top + L.lane * (p + .5);
+const xAt = (L, v) => { const a = L.label + L.size * .6, b = W - L.size * .6; return a + (v - V.left) / V.win * (b - a); };
+
+function part(o) { if (V.parts.length < (calm ? 60 : 420)) V.parts.push({ vx: 0, vy: 0, g: 0, r: 3, life: 1, age: 0, spin: 0, ...o }); }
+function word(text, x, y, color, size = 34) { V.words.push({ text, x: clamp(x, W * .28, W * .78), y, color, size, age: 0 }); }
+function confetti(n) {
+  for (let i = 0; i < n; i++) part({ x: rnd(0, W), y: rnd(-H * .5, 0), vx: rnd(-40, 40), vy: rnd(120, 300), r: rnd(4, 8), life: 5, color: any(COLORS), shape: "paper", spin: rnd(2, 9) });
+}
+function firework() {
+  const x = rnd(W * .1, W * .9), y = rnd(H * .08, H * .5), c = any(COLORS), n = calm ? 12 : 46, s = rnd(120, 260);
+  for (let i = 0; i < n; i++) { const a = i / n * 7, v = s * rnd(.6, 1); part({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 130, r: rnd(2, 4), life: rnd(.8, 1.5), color: c, glow: true }); }
+  fx.boom();
+}
+const say = t => { const c = $("#call"); if (c.textContent !== t) c.textContent = t; };
+const shake = v => { if (!calm) V.shake = Math.max(V.shake, v); };
+
+function update(dt) {
+  V.clock += dt;
+  if (V.mode === "run") updateRace(dt);
+  else V.ground += dt * 30;
+  if (V.mode === "show") {
+    V.boom -= dt;
+    if (V.boom < 0) { firework(); V.boom = rnd(.5, 1.1); }
+    if (!calm && Math.random() < dt * 14) part({ x: rnd(0, W), y: -20, vy: rnd(160, 320), vx: rnd(-20, 20), g: 160, r: rnd(7, 12), life: 5, color: "#ffc629", shape: "coin", spin: rnd(3, 8) });
+  }
+  V.shake = Math.max(0, V.shake - dt * 26);
+  V.flash = Math.max(0, V.flash - dt * 2.2);
+  V.parts = V.parts.filter(q => {
+    q.age += dt; q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    return q.age < q.life && q.y < H + 40;
+  });
+  V.words = V.words.filter(w => (w.age += dt) < 1.1);
+}
+function updateRace(dt) {
+  const R = V.R, L = layout(), [a, b] = R.slow;
+  const near = V.t > R.T[a] - .42 && V.t < R.T[b] + .05;
+  const rush = V.t > R.T[b] + .3;
+  V.rate += ((near ? .12 : rush ? 1.35 : 1) - V.rate) * Math.min(1, dt * 9);
+  const step = dt * V.rate, t0 = V.t, t = V.t += step;
+  const at = range(V.n).map(p => posAt(R, p, t));
+  const lo = Math.min(...at), hi = Math.max(...at);
+  const win = Math.max(.2, (hi - lo) * 1.2 + .05), left = (lo + hi) / 2 - win / 2;
+  const k = Math.min(1, dt * 5);
+  V.win += (win - V.win) * k; V.left += (left - V.left) * k;
+  // 地面は実際より速く流して勢いを出し、ゴール前で本当の速さに合わせる
+  const fast = 1 - clamp((hi - .7) / .18, 0, 1);
+  V.ground += step * (W * 1.5 * fast + (W / V.win / 14) * (1 - fast)) * Math.min(1, t / .8);
+  // 写真判定
+  if (near && !V.slowSaid) {
+    V.slowSaid = true; V.beat = 0;
+    musicOff(); say("並んでいる！ これは写真判定か！？");
+    word("写真判定！", W / 2, L.top * .62, "#ffc629", Math.min(64, W * .13));
+  }
+  if (near) { V.beat -= dt; if (V.beat < 0) { fx.heart(); V.beat = .62; } }
+  // 競っている2頭のコースが離れているときは、両方が画面に入るように拡大をひかえる
+  V.zoom += ((near ? 1 + .25 * (1 - Math.abs(a - b) / (V.n - 1)) : 1) - V.zoom) * Math.min(1, dt * 3);
+  if (hi > .72 && snd.music) snd.music.beat = .165;
+
+  range(V.n).forEach(p => {
+    const x = xAt(L, at[p]), y = laneY(L, p);
+    R.ev[p].forEach((e, i) => {
+      const key = p + ":" + i, live = t >= e.a && t <= e.b;
+      if (t >= e.a && !V.fired.has(key)) {
+        V.fired.add(key);
+        const who = nameOf(p);
+        if (e.type === "rocket") { fx.rocket(); shake(5); word("ドーン！", x, y - 14, "#ff8a1f"); say(any([`${who}、ロケット噴射！`, `${who}、ものすごい加速！`, `きたきた！ ${who}が一気に伸びる！`])); }
+        else if (e.type === "nap") { fx.nap(); word("ぐぅ…", x, y - 14, "#bfe3ff"); say(any([`${who}、まさかの昼寝！`, `${who}、レース中に寝ています！`])); }
+        else if (!e.storm) { fx.fall(); shake(4); word("ドテッ！", x, y - 14, "#fff"); say(any([`${who}、バナナで転んだ！`, `あーっと ${who}、転倒！`])); }
+        if (e.type === "fall") for (let j = 0; j < 14; j++) part({ x, y: y + L.size * .3, vx: rnd(-130, 60), vy: rnd(-130, -10), g: 260, r: rnd(3, 8), life: .7, color: "#e9b48e" });
+      }
+      if (live && e.type === "rocket" && !calm) for (let j = 0; j < 3; j++) part({ x: x - L.size * .5, y: y + rnd(-6, 8), vx: rnd(-320, -150), vy: rnd(-30, 30), r: rnd(4, 11), life: rnd(.2, .5), color: any(["#fff3b0", "#ffc629", "#ff7a1a", "#e8321a"]), glow: true });
+    });
+    if (!calm && t < R.T[p] && Math.random() < step * 9) part({ x: x - L.size * .35, y: y + L.size * .4, vx: rnd(-150, -60), vy: rnd(-40, -5), r: rnd(2, 5), life: .45, color: "#eec3a0" });
+    if (t0 < R.T[p] && t >= R.T[p]) {
+      const rank = R.order.indexOf(p) + 1;
+      V.place[p] = rank; fx.goal();
+      for (let j = 0; j < 12; j++) part({ x, y, vx: rnd(-160, 160), vy: rnd(-200, 0), g: 300, r: rnd(3, 6), life: 1, color: any(COLORS), shape: "paper", spin: 6 });
+      if (rank === 1) { confetti(calm ? 20 : 110); shake(6); word("1着！", x, y - 10, "#ffc629", 44); say(`1着は ${nameOf(p)}！`); }
+      else if (p !== a) say(`${rank}着 ${nameOf(p)}`);
+    }
+  });
+  if (t0 < R.storm.t && t >= R.storm.t) {
+    V.flash = calm ? .25 : .85; shake(16); fx.thunder();
+    word("ピシャーン！", W / 2, L.top + 30, "#fff36b", Math.min(60, W * .13));
+    V.bolt = { age: 0, pts: range(9).map(i => [W * .5 + rnd(-60, 60), i * (H * .5) / 8]) };
+    say("なんと雷！ びっくりして転ぶ動物が続出！");
+  }
+  // 先頭が変わったら実況する
+  const lead = at.indexOf(hi);
+  if (hi < 1 && lead !== V.leader && t > 1.5 && t - V.leadAt > 1.5) { if (V.leader >= 0 && Math.random() < .7) say(`先頭が変わった！ ${nameOf(lead)}が前に出る！`); V.leader = lead; V.leadAt = t; }
+  if (t > R.T[R.order.at(-1)] + .7 && V.done) { const f = V.done; V.done = null; V.mode = "wait"; musicOff(); f(); }
+}
+
+function draw() {
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (V.mode === "show") drawShow(); else drawTrack();
+  V.parts.forEach(q => {
+    g.globalAlpha = Math.min(1, (q.life - q.age) / q.life * 1.6);
+    g.fillStyle = q.color;
+    if (q.shape) {
+      const c = Math.cos(q.age * q.spin);
+      g.save(); g.translate(q.x, q.y);
+      if (q.shape === "coin") { g.scale(Math.max(.12, Math.abs(c)), 1); g.beginPath(); g.arc(0, 0, q.r, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = "#a86a00"; g.stroke(); }
+      else { g.rotate(q.age * q.spin); g.scale(1, c); g.fillRect(-q.r, -q.r / 2, q.r * 2, q.r); }
+      g.restore();
+    } else { g.beginPath(); g.arc(q.x, q.y, q.r * (q.glow ? 1 - q.age / q.life * .7 : 1), 0, 7); g.fill(); }
+  });
+  g.globalAlpha = 1;
+  V.words.forEach(w => {
+    const s = w.age < .15 ? .4 + w.age * 5 : 1.15 - Math.min(.15, (w.age - .15));
+    g.save(); g.translate(w.x, w.y - w.age * 22); g.rotate(-.1); g.scale(s, s);
+    g.globalAlpha = Math.min(1, (1.1 - w.age) * 3);
+    g.font = `800 ${w.size}px "HGPSoeiKakupoptai","Hiragino Kaku Gothic StdN","Hiragino Sans","BIZ UDPGothic",sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+    g.lineWidth = w.size * .2; g.strokeStyle = "#2b1d5c"; g.strokeText(w.text, 0, 0);
+    g.fillStyle = w.color; g.fillText(w.text, 0, 0);
+    g.restore();
+  });
+  if (V.flash > 0) { g.fillStyle = `rgba(255,255,255,${V.flash})`; g.fillRect(0, 0, W, H); }
+}
+function rays(cx, cy, a, b, speed) {
+  g.fillStyle = a; g.fillRect(0, 0, W, H);
+  const r = Math.hypot(W, H), o = calm ? 0 : V.clock * speed;
+  g.fillStyle = b;
+  g.beginPath();
+  for (let i = 0; i < 14; i++) { const t = o + i * Math.PI / 7; g.moveTo(cx, cy); g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r); g.lineTo(cx + Math.cos(t + .224) * r, cy + Math.sin(t + .224) * r); g.closePath(); }
+  g.fill();
+}
+const drawShow = () => rays(W / 2, H * .42, "#170d38", "#3d2a80", .25);
+function drawTrack() {
+  const L = layout();
+  g.save();
+  if (V.shake > 0) g.translate(rnd(-V.shake, V.shake), rnd(-V.shake, V.shake));
+  if (V.zoom > 1.001) {
+    const [a, b] = V.R.slow, fx0 = xAt(L, 1), fy = clamp((laneY(L, a) + laneY(L, b)) / 2, H * .3, H * .7);
+    g.translate(fx0, fy); g.scale(V.zoom, V.zoom); g.translate(-fx0, -fy);
+  }
+  // 空と客席
+  rays(W * .5, L.top, "#ff7a3d", "#ff9a4a", .12);
+  const cheer = V.mode === "run" ? 5 : 2;
+  for (let row = 0; row < 3; row++) for (let i = -1; i < W / 17 + 1; i++) {
+    const x = i * 17 + row * 8, y = L.top - 44 + row * 15 + (calm ? 0 : Math.sin(V.clock * 7 + i * 1.7 + row * 2) * cheer);
+    g.fillStyle = COLORS[(i * 7 + row * 3 + 70) % 10];
+    g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill();
+  }
+  // 万国旗
+  g.strokeStyle = "#fffaf0"; g.lineWidth = 2;
+  g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, 50 + Math.sin(x / W * Math.PI * 2 + .6) * 8); g.stroke();
+  for (let x = 8, i = 0; x < W; x += 28, i++) { const y = 50 + Math.sin(x / W * Math.PI * 2 + .6) * 8; g.fillStyle = ["#e8321a", "#fffaf0", "#2b1d5c", "#4fc27a", "#ffc629"][i % 5]; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 18, y); g.lineTo(x + 9, y + 17); g.fill(); }
+  // コース
+  for (let p = 0; p < V.n; p++) {
+    const y = L.top + p * L.lane;
+    g.fillStyle = p % 2 ? "#bd5f35" : "#cc6d40"; g.fillRect(-50, y, W + 100, L.lane + 1);
+    g.fillStyle = "rgba(90,35,12,.22)";
+    for (let x = -((V.ground + p * 61) % 120) - 120; x < W + 120; x += 120) { g.fillRect(x, y + L.lane * .78, 54, 3); g.fillRect(x + 70, y + L.lane * .3, 26, 3); }
+    g.fillStyle = "#fffaf0"; g.fillRect(-50, y - 1.5, W + 100, 3);
+  }
+  g.fillRect(-50, L.bottom - 2, W + 100, 80);
+  if (!V.R) { g.restore(); return; }
+  // スタートとゴール
+  const s = xAt(L, 0) + L.size * .5;
+  if (s > L.label) { g.fillStyle = "#fffaf0"; g.fillRect(s, L.top, 6, L.bottom - L.top); }
+  const f = xAt(L, 1);
+  if (f < W + 60) {
+    const q = 10;
+    for (let y = L.top, i = 0; y < L.bottom; y += q, i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? "#fffaf0" : "#170d38"; g.fillRect(f + j * q, y, q, Math.min(q, L.bottom - y)); }
+    g.fillStyle = "#e8321a"; g.fillRect(f - 34, L.top - 34, 88, 32);
+    g.fillStyle = "#fff"; g.font = "800 19px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("ゴール", f + 10, L.top - 17);
+  }
+  // 速さの線
+  if (V.mode === "run" && !calm) {
+    g.fillStyle = "rgba(255,255,255,.28)";
+    for (let i = 0; i < 14; i++) { const x = W - ((V.ground * 1.7 + i * 397) % (W + 260)), y = L.top + ((i * 173) % 997) / 997 * (L.bottom - L.top); g.fillRect(x, y, 90, 2); }
+  }
+  // 動物
+  const at = range(V.n).map(p => posAt(V.R, p, V.t));
+  const now = range(V.n).sort((a, b) => at[b] - at[a] || 0);
+  for (let p = 0; p < V.n; p++) {
+    const y = laneY(L, p), x = xAt(L, at[p]), e = V.R.ev[p].find(q => V.t >= q.a && V.t <= q.b), run = V.mode === "run";
+    let dy = 0, rot = 0;
+    if (run && !e && V.t > 0) { const h = V.t * 13 + p * 2; dy = -Math.abs(Math.sin(h)) * L.size * .16; rot = Math.sin(h * 1) * .12; }
+    if (e) { const u = (V.t - e.a) / (e.b - e.a); if (e.type === "fall") { rot = calm ? 1.4 : Math.min(1, u * 1.8) * Math.PI * 4; dy = -Math.sin(Math.min(1, u * 1.8) * Math.PI) * L.size * .5; } else if (e.type === "nap") rot = 1.35; else rot = -.22; }
+    g.fillStyle = "rgba(50,15,5,.35)"; g.beginPath(); g.ellipse(x, y + L.size * .45, L.size * .42, L.size * .1, 0, 0, 7); g.fill();
+    const c = sprite(ANIMALS[p][0], L.size), w = L.size * 1.4;
+    g.save(); g.translate(x, y + dy); g.rotate(rot); g.scale(-1, 1); g.drawImage(c, -w / 2, -w / 2, w, w); g.restore();
+    if (e && e.type === "nap") { g.fillStyle = "#fff"; g.font = "800 17px sans-serif"; g.textAlign = "center"; g.fillText("Z", x + 18, y - 12 - ((V.t * 20) % 14)); }
+  }
+  g.restore();
+  // 名前と順位（ゆれや拡大の影響を受けない）
+  if (V.zoom > 1.02) return;
+  for (let p = 0; p < V.n; p++) {
+    const y = L.top + p * L.lane, r = V.place[p] || (V.mode === "run" && V.t > 1 ? now.indexOf(p) + 1 : 0);
+    g.fillStyle = "#2b1d5c"; g.fillRect(0, y + 2, L.label, L.lane - 4);
+    g.fillStyle = COLORS[p]; g.fillRect(0, y + 2, 5, L.lane - 4);
+    const nm = nameOf(p), two = L.lane > 38, room = L.label - 14;
+    g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle";
+    g.font = `700 ${Math.min(17, room / Math.max(1, [...nm].length))}px "Hiragino Sans","BIZ UDPGothic",sans-serif`;
+    g.fillText(nm, 10, y + L.lane * (two ? .33 : .5));
+    if (two && r) { g.fillStyle = V.place[p] ? "#ffc629" : "#cfc6ee"; g.font = `800 ${V.place[p] ? 17 : 14}px "Hiragino Sans","BIZ UDPGothic",sans-serif`; g.fillText(r + (V.place[p] ? "着" : "位"), 10, y + L.lane * .7); }
+  }
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - lastNow) / 1000 || 0);
+  lastNow = now;
+  if (!V) return;
+  if (V.bolt) V.bolt.age += dt;
+  update(dt);
+  if (!V) return;
+  draw();
+  if (V.bolt && V.bolt.age < .35) {
+    g.lineJoin = "round";
+    [[14, "#fff36b"], [5, "#fff"]].forEach(([w, c]) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); V.bolt.pts.forEach(q => g.lineTo(q[0], q[1])); g.stroke(); });
+  }
+  raf = requestAnimationFrame(frame);
+}
+
+/* ================= 進行 ================= */
+let game = 0;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 「やめる」を押したあとに、前のレースの続きが動かないようにする
+const guard = id => { if (id !== game) throw "stopped"; };
+const over = $("#over");
+function pop(el) { if (!calm && el) el.animate([{ transform: "scale(.2)", opacity: 0 }, { transform: "scale(1.15)", opacity: 1, offset: .6 }, { transform: "scale(1)" }], { duration: 420, easing: "ease-out" }); }
+function put(html) { over.innerHTML = html; pop(over.firstElementChild); over.scrollTop = 0; }
+
+async function play() {
+  const id = ++game, n = C.names.length;
+  $("#setup").hidden = true; $("#stage").hidden = false;
+  scrollTo(0, 0);
+  over.innerHTML = "";
+  cancelAnimationFrame(raf);
+  V = newView(n);
+  resize();
+  const order = drawOrder(n), k = drawCount(n, C.pick);
+  V.R = makeRace(order, C.pick);
+  lastNow = performance.now();
+  raf = requestAnimationFrame(frame);
+  try {
+    say(C.pick ? `下位${k}人が おごり！ 位置について…` : "おごる人数は、ゴールのあとで発表！");
+    await sleep(900);
+    for (const c of ["3", "2", "1"]) { guard(id); put(`<div class="big">${c}</div>`); fx.beep(); shake(4); await sleep(800); }
+    guard(id);
+    put(`<div class="big">GO!</div>`); fx.start(); shake(12);
+    V.flash = calm ? 0 : .5;
+    V.mode = "run"; say("いっせいにスタート！"); musicOn();
+    const done = new Promise(r => V.done = r);
+    await sleep(700); guard(id);
+    over.innerHTML = "";
+    await done; guard(id);
+    let payers = order.slice(n - k);
+    if (!C.pick && n > 2) { await revealCount(id, n, k); guard(id); }
+    if (C.twist) { payers = await twist(id, order, payers); guard(id); }
+    await finale(id, order, payers);
+  } catch (e) { if (e !== "stopped") throw e; }
+}
+
+async function revealCount(id, n, k) {
+  say("さて、何人がおごるのか…");
+  put(`<div class="panel"><h2>おごるのは、下位何人？</h2><div class="slot">?</div></div>`);
+  fx.roll(2.6);
+  const s = over.querySelector(".slot");
+  for (let i = 0, w = 60; i < 20; i++, w += i > 12 ? 45 : 2) { s.textContent = 1 + (i % (n - 1)); await sleep(w); guard(id); }
+  s.textContent = k + "人"; pop(s);
+  fx.crash(); shake(14); V.flash = calm ? 0 : .5; confetti(50);
+  say(`おごるのは、下位${k}人！`);
+  await sleep(2000);
+}
+
+async function twist(id, order, payers) {
+  const last = order.at(-1), who = esc(nameOf(last)), cards = twistCards(order.length, payers.length);
+  say(`最下位の ${nameOf(last)}に、最後のチャンス！`);
+  put(`<div class="panel"><h2>${who}の一発逆転カード</h2><p>1枚選んでください。${cards.includes("join") ? "「交代」「道連れ」「不発」" : "「交代」「不発」「不発」"}が入っています。</p><div class="draws">${cards.map((c, i) => `<button type="button" data-i="${i}" aria-label="${i + 1}枚目のカード">?</button>`).join("")}</div></div>`);
+  const i = await new Promise(r => over.querySelectorAll("button").forEach(b => b.onclick = () => r(+b.dataset.i)));
+  guard(id);
+  const card = cards[i], res = applyTwist(card, order, payers);
+  fx.roll(1.1);
+  put(`<div class="panel"><h2>カードの中身は…</h2><div class="slot">?</div></div>`);
+  await sleep(1200); guard(id);
+  V.flash = calm ? 0 : .5; shake(12); fx.crash();
+  if (res.target === null) {
+    put(`<div class="shout">不発！</div>`); say("何も起こりませんでした…");
+    await sleep(1800);
+    return payers;
+  }
+  put(`<div class="shout">${card === "swap" ? "交代！" : "道連れ！"}</div>`);
+  say(card === "swap" ? `${nameOf(last)}と交代するのは…` : `${nameOf(last)}が道連れにするのは…`);
+  await sleep(1300); guard(id);
+  const safe = order.filter(p => !payers.includes(p));
+  put(`<div class="panel"><h2>${card === "swap" ? "代わりにおごるのは" : "いっしょにおごるのは"}</h2><div class="slot" style="font-size:clamp(36px,12vw,64px)"></div></div>`);
+  const s = over.querySelector(".slot");
+  fx.roll(2);
+  for (let j = 0, w = 60; j < 18 && safe.length > 1; j++, w += j > 10 ? 40 : 2) { s.textContent = nameOf(safe[j % safe.length]); await sleep(w); guard(id); }
+  s.textContent = ANIMALS[res.target][0] + " " + nameOf(res.target); pop(s);
+  fx.crash(); shake(12);
+  say(card === "swap" ? `${nameOf(last)}は助かった！ ${nameOf(res.target)}がおごり！` : `${nameOf(res.target)}も、おごり仲間に！`);
+  await sleep(2200);
+  return res.payers;
+}
+
+async function finale(id, order, payers) {
+  payers = order.filter(p => payers.includes(p));
+  V.mode = "show"; V.parts = []; V.words = [];
+  put(`<div class="shout">本日の<br>おごりは…</div>`);
+  say("結果発表！"); fx.roll(1.6);
+  await sleep(1700); guard(id);
+  V.flash = calm ? 0 : .6; fx.crash(); fx.fanfare(); confetti(calm ? 20 : 120);
+  const total = +C.total || 0, pay = total ? split(total, payers.length) : null;
+  const yen = v => v.toLocaleString("ja-JP") + "円";
+  say(`${payers.map(nameOf).join("、")}、ごちそうさまです！`);
+  put(`<div class="panel ${payers.length > 4 ? "many" : ""}" id="result"><h2>ごちそうさまです！</h2>
+    ${total ? `<p>合計 ${yen(total)}を ${payers.length}人で</p>` : ""}
+    <div class="payers">${payers.map((p, i) => `<div class="payer"><i>${ANIMALS[p][0]}</i><b>${esc(nameOf(p))}</b><em>${pay ? yen(pay[i]) : ""}</em></div>`).join("")}</div>
+    <p class="rank">着順：${order.map((p, i) => `${i + 1}着 ${esc(nameOf(p))}`).join("、")}</p>
+    <div class="ends"><button type="button" id="again">もう一度走る</button><button type="button" id="back">設定に戻る</button></div></div>`);
+  $("#again").onclick = () => { unlock(); play(); };
+  $("#back").onclick = quit;
+  await sleep(1300); guard(id);
+  fx.sad();
+  for (let i = 0; i < 5; i++) { await sleep(500); guard(id); fx.coin(); }
+}
+
+function quit() {
+  game++; musicOff(); cancelAnimationFrame(raf); V = null;
+  over.innerHTML = "";
+  $("#stage").hidden = true; $("#setup").hidden = false;
+  setup();
+}
+$("#quit").onclick = quit;
+function muteLabel() { $("#mute").textContent = snd.on ? "音を消す" : "音を出す"; }
+$("#mute").onclick = () => { snd.on = !snd.on; snd.on ? unlock() : rest(); muteLabel(); };
+
+/* ================= 準備の画面 ================= */
+function setup(focus) {
+  const n = C.names.length;
+  C.pick = Math.min(C.pick, n - 1);
+  save();
+  $("#setup").innerHTML = `
+    <h1>おごりレース</h1>
+    <p class="intro">動物たちが走って、遅かった人がおごり。</p>
+    <div class="parade" aria-hidden="true">${range(n).map(i => `<span>${ANIMALS[i][0]}</span>`).join("")}</div>
+    <form id="f" novalidate>
+      <fieldset>
+        <div class="count"><span class="label">参加人数</span><div class="step">
+          <button type="button" id="less" aria-label="1人減らす" ${n <= MIN ? "disabled" : ""}>−</button><output>${n}人</output>
+          <button type="button" id="more" aria-label="1人増やす" ${n >= MAX ? "disabled" : ""}>＋</button></div></div>
+        <div class="names">${C.names.map((v, i) => `<label><span aria-hidden="true">${ANIMALS[i][0]}</span><input type="text" name="n${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}人目の名前" placeholder="${ANIMALS[i][1]}" value="${esc(v)}"></label>`).join("")}</div>
+        <p class="small">名前が空のときは、動物の名前で走ります。</p>
+      </fieldset>
+      <fieldset><legend>おごる人数</legend>
+        <div class="chips">${range(n).map(k => `<label><input type="radio" name="pick" value="${k}" ${C.pick === k ? "checked" : ""}><span>${k ? k + "人" : "おまかせ"}</span></label>`).join("")}</div>
+        <p class="small">おまかせは、ゴールのあとで人数を発表します。</p>
+      </fieldset>
+      <fieldset><label class="label" for="total">合計金額（なくてもOK）</label>
+        <div class="money"><input type="text" id="total" name="total" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="12000" value="${esc(C.total)}"><span>円</span></div>
+      </fieldset>
+      <fieldset><label class="check"><input type="checkbox" name="twist" ${C.twist ? "checked" : ""}><span>最下位の人が一発逆転カードを引く</span></label>
+        <p class="small">誰かと交代できることも、道連れでおごる人が1人増えることもあります。</p></fieldset>
+      <p id="err" role="alert"></p>
+      <button class="go">レースを始める</button>
+    </form>
+    <div class="soundrow"><button class="plain" type="button" id="test">音をためす</button>
+      <p class="small">iPhoneは消音モードでも、横の音量ボタンで上げれば鳴ります。鳴らしたくないお店では、レース画面の「音を消す」を押してください。</p></div>`;
+  const f = $("#f");
+  const digits = v => v.normalize("NFKC").replace(/[^0-9]/g, "").replace(/^0+/, "").slice(0, 8);
+  const read = () => {
+    C.names = range(C.names.length).map(i => f["n" + i].value.trim());
+    C.pick = +f.pick.value; C.total = digits(f.total.value); C.twist = f.twist.checked;
+    save();
+  };
+  f.oninput = e => { e.target.removeAttribute("aria-invalid"); read(); };
+  f.total.onchange = () => f.total.value = digits(f.total.value);
+  const size = (b, change) => $(b).onclick = () => { read(); change(); setup(b); };
+  size("#less", () => spare.push(C.names.pop()));
+  size("#more", () => C.names.push(spare.pop() || ""));
+  if (focus) ($(focus).disabled ? $(focus === "#less" ? "#more" : "#less") : $(focus)).focus();
+  $("#test").onclick = () => {
+    const was = snd.on; snd.on = true; muteLabel(); unlock();
+    setTimeout(() => fx.fanfare(), was && snd.ctx && snd.ctx.state === "running" ? 0 : 250);
+  };
+  f.onsubmit = e => {
+    e.preventDefault(); read();
+    const all = range(C.names.length).map(nameOf), bad = all.findIndex((v, i) => all.indexOf(v) !== i);
+    if (bad >= 0) {
+      const i = C.names[bad] ? bad : all.indexOf(all[bad]);
+      $("#err").textContent = `「${all[bad]}」が2人います。見分けがつく名前に変えてください。`;
+      f["n" + i].setAttribute("aria-invalid", "true"); f["n" + i].focus();
+      return;
+    }
+    if (document.activeElement) document.activeElement.blur();
+    unlock(); play();
+  };
+}
+muteLabel();
+setup();
+</script>
+</body>
+</html>

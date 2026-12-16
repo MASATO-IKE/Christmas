@@ -163,6 +163,7 @@ dialog[open] { display: grid; place-items: center; }
   <h1>プレゼントあみだくじ</h1>
   <div class="tools">
     <button class="textbtn" id="sound" type="button">音を消す</button>
+    <button class="textbtn" id="bgm" type="button">BGMを止める</button>
     <button class="textbtn" id="restart" type="button">最初からやり直す</button>
   </div>
 </header>
@@ -256,21 +257,229 @@ let spare = [];        // 人数を減らしたときの入力（増やすと戻
 let S = load(), busy = false, ask = false, soundOn = true, byKey = false;
 
 /* ---------- 音 ---------- */
-let ac;
-function tone(freq, at = 0, len = .12, vol = .15, type = "triangle") {
+// iPhone の消音モード対策：
+//  1) iOS 17 以降は navigator.audioSession を "playback" にすると消音スイッチを無視して鳴る
+//  2) それより古い iOS 向けに、無音の <audio> をループ再生してメディア音声として扱わせる
+// どちらも最初のタップのときに有効にする（ブラウザの決まりで、操作の前は音を出せない）
+let ac, master, sfxBus, bgmBus, noiseBuf, unlocked = false, keepAlive;
+let bgmOn = true, bgmTimer = null, bgmNext = 0, bgmStep = 0;
+try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+
+function silentWav() {
+  const n = 4410, b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer);
+  const w = (o, s) => [...s].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, n * 2, true);
+  let s = ""; b.forEach(x => s += String.fromCharCode(x));
+  return "data:audio/wav;base64," + btoa(s);
+}
+
+function audio() {
+  if (!ac) {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 6;
+    master = ac.createGain(); master.gain.value = 1;
+    sfxBus = ac.createGain(); sfxBus.gain.value = 1.1;
+    bgmBus = ac.createGain(); bgmBus.gain.value = .32;
+    sfxBus.connect(master); bgmBus.connect(master); master.connect(comp).connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state !== "running") ac.resume();
+  return ac;
+}
+
+function unlock() {
+  if (unlocked) return;
+  unlocked = true;
+  try {
+    keepAlive = new Audio(silentWav());
+    keepAlive.loop = true; keepAlive.setAttribute("playsinline", ""); keepAlive.volume = .01;
+    keepAlive.play().catch(() => {});
+  } catch (e) {}
+  try {
+    const a = audio(), b = a.createBuffer(1, 1, 22050), s = a.createBufferSource();
+    s.buffer = b; s.connect(a.destination); s.start(0);
+    if (soundOn && bgmOn) startBgm();
+  } catch (e) {}
+}
+["pointerdown", "touchend", "click", "keydown"].forEach(ev => addEventListener(ev, unlock, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { stopBgm(); if (ac) ac.suspend(); }
+  else if (unlocked) { if (ac) ac.resume(); if (soundOn && bgmOn) startBgm(); }
+});
+
+// 基本の音（倍音を重ねて太くする）
+function tone(freq, at = 0, len = .12, vol = .15, type = "triangle", bus) {
   if (!soundOn) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === "suspended") ac.resume();
-    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+    const a = audio(), t = a.currentTime + at, out = bus || sfxBus;
+    const g = a.createGain();
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol * 1.6, t + .008);
+    g.gain.exponentialRampToValueAtTime(.001, t + len);
+    g.connect(out);
+    [[0, 1], [7, .6], [-7, .6]].forEach(([cents, lv]) => {
+      const o = a.createOscillator(), og = a.createGain();
+      o.type = type; o.frequency.value = freq; o.detune.value = cents; og.gain.value = lv / 2.2;
+      o.connect(og).connect(g); o.start(t); o.stop(t + len + .05);
+    });
   } catch (e) { /* 音が出せない環境では無音で続ける */ }
 }
-const drum = sec => { for (let t = 0; t < sec; t += .06) tone(95 + Math.random() * 20, t, .07, .12 + .12 * t / sec); };
-const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, i === 3 ? .7 : .18, .18));
-const bells = () => { for (let i = 0; i < 12; i++) tone(i % 2 ? 2093 : 2637, i * .11, .1, .07, "sine"); };
+
+// ノイズ（スネア・シンバル・鈴）
+function noise(at = 0, len = .2, vol = .3, freq = 6000, q = .8, type = "highpass", bus) {
+  if (!soundOn) return;
+  try {
+    const a = audio(), t = a.currentTime + at;
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    s.connect(f).connect(g).connect(bus || sfxBus); s.start(t, Math.random() * .5); s.stop(t + len + .05);
+  } catch (e) {}
+}
+
+// バスドラム
+function kick(at = 0, vol = .9, bus) {
+  if (!soundOn) return;
+  try {
+    const a = audio(), t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .18);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+    o.connect(g).connect(bus || sfxBus); o.start(t); o.stop(t + .4);
+  } catch (e) {}
+}
+
+const sleigh = (at = 0, vol = .12, bus) => { for (let i = 0; i < 3; i++) noise(at + i * .018, .09, vol, 7500, 3, "bandpass", bus); };
+const crash = (at = 0, vol = .45) => { noise(at, 1.6, vol, 5000); noise(at, .5, vol * .6, 9000); };
+
+// BGMを一時的に下げる（効果音を目立たせる）
+function duck(sec) {
+  if (!ac || !bgmBus) return;
+  const t = ac.currentTime;
+  bgmBus.gain.cancelScheduledValues(t);
+  bgmBus.gain.setValueAtTime(bgmBus.gain.value, t);
+  bgmBus.gain.linearRampToValueAtTime(.08, t + .15);
+  bgmBus.gain.setValueAtTime(.08, t + sec);
+  bgmBus.gain.linearRampToValueAtTime(.32, t + sec + .8);
+}
+
+const tick = () => { tone(1400, 0, .05, .16, "square"); noise(0, .03, .25, 8000); };
+
+// ドラムロール：だんだん大きく速く → 最後にドン！
+const drum = sec => {
+  if (!soundOn) return;
+  duck(sec + 1.5);
+  let t = 0;
+  while (t < sec) {
+    const p = t / sec;
+    noise(t, .07, .12 + .38 * p, 1800, .7);
+    tone(110 + Math.random() * 15, t, .06, .08 + .12 * p);
+    t += .07 - .035 * p;
+  }
+  for (let i = 0; i < 8; i++) tone(200 + i * 40, sec - .8 + i * .1, .12, .05 + i * .015, "sawtooth");
+  kick(sec, 1); crash(sec, .35);
+};
+
+// ファンファーレ：ブラス風の和音＋シンバル＋キラキラ
+const fanfare = () => {
+  if (!soundOn) return;
+  duck(2.6);
+  const steps = [[523, 659], [659, 784], [784, 988], [1047, 1319]];
+  steps.forEach(([a, b], i) => {
+    const t = i * .13, len = i === 3 ? 1.3 : .2;
+    tone(a, t, len, .2, "sawtooth"); tone(b, t, len, .14, "sawtooth"); tone(a / 2, t, len, .16, "square");
+    kick(t, .6); noise(t, .1, .25, 2500, .8);
+  });
+  [262, 330, 392, 523].forEach(f => tone(f, .39, 1.4, .1, "sawtooth"));
+  crash(.39, .5);
+  for (let i = 0; i < 16; i++) tone([2093, 2637, 3136, 4186][i % 4], .5 + i * .06, .15, .07, "sine");
+  sleigh(.39, .2); sleigh(.7, .18); sleigh(1, .16);
+};
+
+const bells = () => {
+  if (!soundOn) return;
+  for (let i = 0; i < 12; i++) { tone(i % 2 ? 2093 : 2637, i * .1, .25, .1, "sine"); sleigh(i * .1, .12); }
+};
+
+/* ---------- BGM（ジングルベル／作者不詳の古い曲・パブリックドメイン） ---------- */
+// [音名, 長さ(8分音符=1)]  0 は休符
+const N_ = { C4: 262, D4: 294, E4: 330, F4: 349, G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784 };
+const MEL = [
+  ["E5",1],["E5",1],["E5",2],["E5",1],["E5",1],["E5",2],["E5",1],["G5",1],["C5",1.5],["D5",.5],["E5",4],
+  ["F5",1],["F5",1],["F5",1.5],["F5",.5],["F5",1],["E5",1],["E5",1],["E5",.5],["E5",.5],["E5",1],["D5",1],["D5",1],["E5",1],["D5",2],["G5",2],
+  ["E5",1],["E5",1],["E5",2],["E5",1],["E5",1],["E5",2],["E5",1],["G5",1],["C5",1.5],["D5",.5],["E5",4],
+  ["F5",1],["F5",1],["F5",1.5],["F5",.5],["F5",1],["E5",1],["E5",1],["E5",.5],["E5",.5],["G5",1],["G5",1],["F5",1],["D5",1],["C5",4],
+];
+const BASS = ["C4","G4","C4","G4","C4","G4","C4","G4","F4","C4","C4","G4","D4","A4","G4","D4",
+              "C4","G4","C4","G4","C4","G4","C4","G4","F4","C4","C4","G4","G4","D4","C4","G4"];
+const EIGHTH = .2;   // テンポ（秒）
+let bgmSeq = [];
+(function () { let t = 0; MEL.forEach(([n, d]) => { bgmSeq.push([t, N_[n], d]); t += d; }); bgmSeq.len = t; })();
+
+function scheduleBgm() {
+  if (!soundOn || !bgmOn || !ac) return;
+  const loop = bgmSeq.len * EIGHTH;
+  while (bgmNext < ac.currentTime + .6) {
+    const base = bgmNext - ac.currentTime;
+    bgmSeq.forEach(([t, f, d]) => {
+      const at = base + t * EIGHTH;
+      tone(f, at, d * EIGHTH * .95, .14, "square", bgmBus);
+      tone(f * 2, at, d * EIGHTH * .6, .04, "sine", bgmBus);
+    });
+    for (let i = 0; i < bgmSeq.len / 2; i++) {
+      const at = base + i * 2 * EIGHTH;
+      tone(N_[BASS[i % BASS.length]] / 2, at, EIGHTH * 1.8, .22, "triangle", bgmBus);
+      if (i % 2 === 0) kick(at, .45, bgmBus);
+      else noise(at, .12, .2, 2000, .7, "highpass", bgmBus);
+      sleigh(at, .1, bgmBus); sleigh(at + EIGHTH, .07, bgmBus);
+    }
+    bgmNext += loop;
+  }
+}
+function startBgm() {
+  if (!soundOn || !bgmOn || !unlocked || bgmTimer) return;
+  try {
+    const a = audio();
+    bgmBus.gain.cancelScheduledValues(a.currentTime);
+    bgmBus.gain.setValueAtTime(.32, a.currentTime);
+    bgmNext = a.currentTime + .1;
+    // 1周分を先に予約し、以後は終わり際に次の周を足していく
+    bgmTimer = setInterval(() => {
+      if (ac.currentTime > bgmNext - .6) scheduleBgm();
+    }, 200);
+    scheduleBgm();
+  } catch (e) {}
+}
+function stopBgm() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  if (ac && bgmBus) {
+    // 予約済みの音をすぐ消すため、BGM用の出口を作り直す
+    const t = ac.currentTime;
+    bgmBus.gain.cancelScheduledValues(t); bgmBus.gain.setValueAtTime(bgmBus.gain.value, t);
+    bgmBus.gain.linearRampToValueAtTime(0, t + .1);
+    const old = bgmBus;
+    setTimeout(() => old.disconnect(), 200);
+    bgmBus = ac.createGain(); bgmBus.gain.value = .32; bgmBus.connect(master);
+  }
+}
+function setSound(on) {
+  soundOn = on;
+  if (on) { unlock(); if (bgmOn) startBgm(); } else stopBgm();
+  syncSoundButtons();
+}
+function setBgm(on) {
+  bgmOn = on;
+  if (on && soundOn) startBgm(); else stopBgm();
+  syncSoundButtons();
+}
+function syncSoundButtons() {
+  const s = document.getElementById("sound"), b = document.getElementById("bgm");
+  if (s) s.textContent = soundOn ? "音を消す" : "音を出す";
+  if (b) { b.textContent = bgmOn ? "BGMを止める" : "BGMを流す"; b.disabled = !soundOn; }
+}
 
 function snowfall() {
   if (calm) return;
@@ -601,7 +810,9 @@ function renderDialog() {
   dlg.innerHTML = "";
 }
 dlg.addEventListener("cancel", e => { e.preventDefault(); if (ask) { ask = false; render(); } });
-$("#sound").onclick = () => { soundOn = !soundOn; $("#sound").textContent = soundOn ? "音を消す" : "音を出す"; };
+$("#sound").onclick = () => setSound(!soundOn);
+$("#bgm").onclick = () => setBgm(!bgmOn);
+syncSoundButtons();
 $("#restart").onclick = () => { if (!busy) { ask = true; render(); } };
 render();
 </script>

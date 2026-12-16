@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プレゼントルーレット</title>
+<style>
+:root {
+  --spruce: #0f4c4a;
+  --spruce-deep: #0a3736;
+  --paper: #fbfcfa;
+  --ink: #12302f;
+  --ribbon: #c91f37;
+  --mustard: #f2b632;
+  --pink: #f7b4c2;
+  --mist: #cfe3e0;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--spruce);
+  color: var(--paper);
+  font-family: "UD デジタル 教科書体 NP-B", "UD Digi Kyokasho NP-B", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.7;
+  word-break: auto-phrase;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 4px solid var(--mustard); outline-offset: 3px; }
+h1, h2, p, ol { margin: 0; padding: 0; }
+ol { list-style: none; }
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 20px 28px 0;
+}
+h1 { font-size: 26px; line-height: 1.3; }
+.tools { display: flex; gap: 20px; flex-wrap: wrap; justify-content: flex-end; }
+.textbtn {
+  background: none;
+  border: 0;
+  padding: 8px 0;
+  font-size: 16px;
+  color: var(--mist);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.textbtn:hover { color: var(--paper); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px 28px 40px;
+}
+.wheelbox { position: relative; width: min(100%, 76vh, 600px); margin: 0 auto; }
+.wheelbox svg { display: block; width: 100%; height: auto; }
+.hintlabel { font-size: 20px; fill: var(--ink); text-anchor: middle; }
+
+.lead { font-size: 34px; line-height: 1.4; text-wrap: balance; }
+.sub { margin-top: 8px; color: var(--mist); }
+
+.btn {
+  display: inline-block;
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 34px;
+  font-size: 22px;
+  line-height: 1.4;
+  background: var(--mustard);
+  color: var(--ink);
+}
+.btn:hover { background: #ffc94f; }
+.btn:active { transform: translateY(2px); }
+.btn:disabled { background: #7fa09d; cursor: default; transform: none; }
+.btn.quiet { background: transparent; color: inherit; box-shadow: inset 0 0 0 2px currentColor; }
+.btn.quiet:hover { background: rgba(18, 48, 47, .08); }
+
+/* 入力画面 */
+.entry { margin-top: 22px; display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: 1fr 1.25fr; gap: 10px; }
+.row label { font-size: 15px; color: var(--mist); }
+.row input {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  padding: 9px 12px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.row input::placeholder { color: #5f7876; }
+.row input[aria-invalid="true"] { box-shadow: 0 0 0 4px var(--pink); }
+.check { display: flex; align-items: center; gap: 12px; margin: 18px 0 0; }
+.check input { width: 24px; height: 24px; accent-color: var(--mustard); flex: none; }
+.error { min-height: 1.7em; margin: 8px 0; color: var(--pink); }
+
+/* 荷札 */
+.tags { margin-top: 26px; display: grid; gap: 10px; }
+.tag {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 14px;
+  align-items: center;
+  min-height: 66px;
+  padding: 8px 18px 8px 40px;
+  color: var(--ink);
+  background: radial-gradient(circle at 20px 50%, var(--spruce) 6px, var(--paper) 6.8px);
+  clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 18px), 0 18px);
+}
+.tag.waiting, .tag.now { grid-template-columns: 1fr; }
+.tag.waiting { background: radial-gradient(circle at 20px 50%, var(--spruce) 6px, #2f6b68 6.8px); color: var(--paper); }
+.tag.now { background: radial-gradient(circle at 20px 50%, var(--spruce) 6px, var(--mustard) 6.8px); color: var(--ink); }
+.tag svg { width: 46px; height: 46px; border-radius: 4px; display: block; }
+.tag .who { font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.tag .what { font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 14px; }
+
+/* 発表の画面 */
+dialog {
+  width: 100vw; height: 100vh; max-width: none; max-height: none;
+  border: 0; margin: 0; padding: 20px;
+  background: transparent;
+  overflow: auto;
+  color: var(--ink);
+}
+dialog::backdrop { background: rgba(6, 33, 32, .82); }
+dialog[open] { display: grid; place-items: center; }
+.sheet {
+  width: min(100%, 720px);
+  background: var(--paper);
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+}
+.wrap { display: block; width: 100%; height: 150px; }
+.sheetbody { padding: 26px 30px 34px; }
+.sheet h2 { font-size: 34px; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.sheet p { margin-top: 10px; overflow-wrap: anywhere; }
+.sheet .actions { justify-content: center; }
+.giver { color: var(--ribbon); }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 24px; }
+.card {
+  min-height: 190px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--ribbon);
+  color: var(--paper);
+  font-size: 20px;
+  background-image: linear-gradient(90deg, transparent 44%, var(--mustard) 44% 56%, transparent 56%), linear-gradient(transparent 44%, var(--mustard) 44% 56%, transparent 56%);
+  transition: transform .15s;
+}
+.card:hover { transform: translateY(-6px); }
+.partners { display: grid; gap: 10px; margin-top: 20px; }
+.partner {
+  border: 0; border-radius: 8px; padding: 12px 18px;
+  background: var(--mist); text-align: left;
+}
+.partner:hover { background: var(--mustard); }
+.bit { position: fixed; top: -30px; width: 12px; height: 26px; pointer-events: none; }
+
+@media (max-width: 860px) {
+  main { grid-template-columns: 1fr; gap: 20px; padding: 12px 16px 32px; }
+  header { padding: 14px 16px 0; }
+  h1 { font-size: 20px; }
+  .tools { gap: 14px; }
+  .textbtn { font-size: 14px; }
+  .wheelbox { width: min(100%, 420px); }
+  .setup .wheelbox { width: 210px; }
+  .lead, .sheet h2 { font-size: 26px; }
+  .sheetbody { padding: 20px 18px 26px; }
+  .wrap { height: 100px; }
+  .cards { gap: 10px; }
+  .card { min-height: 140px; }
+  dialog { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card, .card:hover { transition: none; transform: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- 包装紙の柄 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="p0" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="28" height="28" fill="#c91f37"/><rect width="9" height="28" fill="#fbfcfa"/>
+    </pattern>
+    <pattern id="p1" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#f2b632"/><circle cx="8" cy="8" r="5" fill="#12302f"/><circle cx="24" cy="24" r="5" fill="#12302f"/>
+    </pattern>
+    <pattern id="p2" width="36" height="36" patternUnits="userSpaceOnUse">
+      <rect width="36" height="36" fill="#fbe3e7"/><rect width="18" height="36" fill="#f08ca1" opacity=".65"/><rect width="36" height="18" fill="#f08ca1" opacity=".65"/>
+    </pattern>
+    <pattern id="p3" width="40" height="20" patternUnits="userSpaceOnUse">
+      <rect width="40" height="20" fill="#d9eef7"/>
+      <g fill="none" stroke="#2279a8" stroke-width="2.5"><path d="M0 20a20 20 0 0 1 40 0M8 20a12 12 0 0 1 24 0M16 20a4 4 0 0 1 8 0"/><path d="M-20 10a20 20 0 0 1 40 0M20 10a20 20 0 0 1 40 0" opacity=".45"/></g>
+    </pattern>
+    <pattern id="p4" width="44" height="44" patternUnits="userSpaceOnUse">
+      <rect width="44" height="44" fill="#3b2a5c"/><path d="M12 3l9 17H3zM34 25l9 17H25z" fill="#8fd3b0"/><circle cx="33" cy="11" r="3" fill="#f2b632"/><circle cx="12" cy="33" r="3" fill="#f2b632"/>
+    </pattern>
+  </defs>
+</svg>
+
+<header>
+  <h1>プレゼントルーレット</h1>
+  <div class="tools">
+    <button class="textbtn" id="sound" type="button"></button>
+    <button class="textbtn" id="restart" type="button">最初からやり直す</button>
+  </div>
+</header>
+<main id="app"></main>
+<dialog id="dlg" aria-live="polite"></dialog>
+
+<script>
+"use strict";
+const N = 5;
+const KEY = "present-roulette-v1";
+const MISSIONS = [
+  "包みを開ける前に、中身を大きな声で予想する",
+  "贈り主のいいところを1つ伝える",
+  "サンタになりきって「メリークリスマス！」と言う",
+  "今年いちばんのニュースを10秒で話す",
+  "贈り主といっしょに記念写真を撮る",
+  "全員とハイタッチする"
+];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const app = $("#app"), dlg = $("#dlg");
+const esc = t => String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+
+/* ---------- 抽選のきまり ---------- */
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+const ids = () => [...Array(N).keys()];
+
+// 自分の包みが自分に当たらない組み合わせを、どれも同じ確率で1つ選ぶ
+function drawPlan() {
+  let p;
+  do { p = shuffle(ids()); } while (p.some((g, i) => g === i));
+  return p;
+}
+function allOrders(a) {
+  if (a.length < 2) return [a];
+  return a.flatMap((x, i) => allOrders([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+}
+// どんでん返し：リボンで守られた人はそのまま、自分の包みは当たらない、今と違う結果だけ
+function flipOptions(s) {
+  return allOrders(ids()).filter(p =>
+    p.every((g, i) => g !== i && (!s.guard[i] || g === s.got[i])) &&
+    p.some((g, i) => g !== s.got[i]));
+}
+function partners(s, me) {
+  return s.order.filter(q => q !== me && s.got[q] !== null && !s.guard[q] && s.got[q] !== me && s.got[me] !== q);
+}
+function makeCards(s, me) {
+  return shuffle([partners(s, me).length ? "swap" : "peace", "guard", "mission"]);
+}
+function newGame(players, happenings) {
+  return {
+    phase: "spin", players, happenings,
+    papers: shuffle(ids()), wheel: shuffle(ids()), order: shuffle(ids()),
+    missions: shuffle(MISSIONS), plan: drawPlan(),
+    got: Array(N).fill(null), guard: Array(N).fill(false),
+    turn: 0, revealed: false, cards: null, card: null, swapped: null, before: null
+  };
+}
+const blank = () => ({ phase: "setup", happenings: true, players: ids().map(() => ({ name: "", hint: "" })) });
+
+/* ---------- 保存（誤って閉じても続きから） ---------- */
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.players.length === N && ["setup", "spin", "reveal", "cards", "result", "done"].includes(s.phase)) return s;
+  } catch (e) { /* 保存がなければ新しく始める */ }
+  return blank();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
+
+let S = load();
+let ask = null;        // "flip" | "restart" | "shuffling"
+let spinning = false;
+let soundOn = true;
+let angle = 0;
+
+/* ---------- 音 ---------- */
+let ac;
+function tone(freq, at = 0, len = .12, vol = .15, type = "triangle") {
+  if (!soundOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch (e) { /* 音が出せない環境では無音で続ける */ }
+}
+const tick = () => tone(900, 0, .05, .1, "square");
+const drum = sec => { for (let t = 0; t < sec; t += .06) tone(95 + Math.random() * 20, t, .07, .12 + .12 * t / sec); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, i === 3 ? .7 : .18, .18));
+
+function confetti() {
+  if (calm) return;
+  const colors = ["#c91f37", "#f2b632", "#f7b4c2", "#8fd3b0", "#fbfcfa"];
+  for (let i = 0; i < 60; i++) {
+    const b = document.createElement("i");
+    b.className = "bit";
+    b.style.left = Math.random() * 100 + "vw";
+    b.style.background = colors[i % 5];
+    dlg.append(b);
+    b.animate(
+      [{ transform: "none" }, { transform: `translate(${Math.random() * 160 - 80}px, 110vh) rotate(${Math.random() * 1080}deg)` }],
+      { duration: 1800 + Math.random() * 1600, delay: Math.random() * 300, easing: "cubic-bezier(.3,.2,.7,1)" }
+    ).onfinish = () => b.remove();
+  }
+}
+
+/* ---------- 部品 ---------- */
+const name = i => esc(S.players[i].name) + "さん";
+const hint = g => S.players[g].hint || "ヒントなし";
+const me = () => S.order[S.turn];
+const swatch = (g, cls = "") => `<svg class="${cls}" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p${S.papers[g]})"/></svg>`;
+const left = () => S.wheel.filter(g => !S.got.includes(g));
+
+function wheelSvg(items) {
+  const R = 250, a = 360 / items.length;
+  const at = (deg, r) => { const t = (deg - 90) * Math.PI / 180; return `${(r * Math.cos(t)).toFixed(2)} ${(r * Math.sin(t)).toFixed(2)}`; };
+  const parts = items.map((it, i) => {
+    const shape = items.length === 1
+      ? `<circle r="${R}" fill="url(#p${it.paper})"/>`
+      : `<path d="M0 0L${at(i * a, R)}A${R} ${R} 0 ${a > 180 ? 1 : 0} 1 ${at((i + 1) * a, R)}Z" fill="url(#p${it.paper})" stroke="#fbfcfa" stroke-width="6"/>`;
+    if (!it.text) return shape;
+    const chars = [...it.text], two = chars.length > 6;
+    const lines = two ? [chars.slice(0, 6).join(""), chars.slice(6).join("")] : [it.text];
+    const h = two ? 66 : 42;
+    const label = `<g transform="rotate(${(i + .5) * a}) translate(0 -165)"><rect x="-70" y="${-h / 2}" width="140" height="${h}" rx="6" fill="#fbfcfa"/>` +
+      lines.map((l, k) => `<text class="hintlabel" y="${two ? -6 + k * 26 : 7}">${esc(l)}</text>`).join("") + `</g>`;
+    return shape + label;
+  }).join("");
+  return `<svg viewBox="-280 -296 560 576" role="img" aria-label="${items.some(i => i.text) ? "残りの包み：" + items.map(i => esc(i.text)).join("、") : "5つの包みのルーレット"}">
+    <circle r="268" fill="#fbfcfa"/>
+    <g id="disc" transform="rotate(${angle})">${parts}</g>
+    <g fill="#c91f37" stroke="#fbfcfa" stroke-width="4" stroke-linejoin="round">
+      <path d="M0 0C-20-44-74-46-70-8S-22 30 0 0zM0 0C20-44 74-46 70-8S22 30 0 0z"/><circle r="17"/>
+    </g>
+    <path d="M-24-292h48L0-226z" fill="#c91f37" stroke="#fbfcfa" stroke-width="5" stroke-linejoin="round"/>
+  </svg>`;
+}
+
+function tagsHtml() {
+  return `<ol class="tags">` + S.order.map((p, k) => {
+    const g = S.got[p];
+    // 発表前に荷札で答えが見えないようにする
+    const hide = S.phase === "reveal" && !S.revealed && p === me();
+    if (g === null || hide) {
+      const now = k === S.turn;
+      return `<li class="tag ${now ? "now" : "waiting"}"><div><div class="who">${name(p)}</div><div class="what">${now ? "いまの番" : k === S.turn + 1 ? "次の番" : "順番待ち"}</div></div></li>`;
+    }
+    const was = S.before && S.before[p] !== g ? `（前は${name(S.before[p])}の包み）` : "";
+    return `<li class="tag">${swatch(g)}<div><div class="who">${name(p)}</div><div class="what">${name(g)}の包み「${esc(hint(g))}」${was}${S.guard[p] ? "　リボンで保護中" : ""}</div></div></li>`;
+  }).join("") + `</ol>`;
+}
+
+/* ---------- 画面 ---------- */
+function render() {
+  save();
+  $("#sound").textContent = soundOn ? "音を消す" : "音を出す";
+  $("#sound").disabled = false;
+  $("#restart").hidden = S.phase === "setup";
+  app.className = S.phase === "setup" ? "setup" : "";
+  if (S.phase === "setup") renderSetup();
+  else if (S.phase === "done") renderDone();
+  else renderPlay();
+  renderDialog();
+}
+
+function renderSetup() {
+  app.innerHTML = `
+    <div class="wheelbox">${wheelSvg(ids().map(i => ({ paper: i })))}</div>
+    <form id="form" novalidate>
+      <h2 class="lead">5人の名前と、包みのヒントを入れてください</h2>
+      <p class="sub">ルーレットに出るのはヒントだけ。誰の包みかは、当たるまで秘密です。</p>
+      <div class="entry">${S.players.map((p, i) => `
+        <div class="row">
+          <label>${i + 1}人目の名前<input name="n${i}" maxlength="10" autocomplete="off" value="${esc(p.name)}"></label>
+          <label>ヒント（なくてもOK）<input name="h${i}" maxlength="12" autocomplete="off" value="${esc(p.hint)}" placeholder="${["ふわふわ", "冬に大活躍", "食べものです", "机に置ける", "実は自分も欲しい"][i]}"></label>
+        </div>`).join("")}
+      </div>
+      <label class="check"><input type="checkbox" name="hap" ${S.happenings ? "checked" : ""}>当たるたびにハプニングカードをひく</label>
+      <p class="error" id="err" role="alert"></p>
+      <button class="btn">ルーレットを始める</button>
+    </form>`;
+  const f = $("#form");
+  const read = () => {
+    S.players = ids().map(i => ({ name: f["n" + i].value.trim(), hint: f["h" + i].value.trim() }));
+    S.happenings = f.hap.checked;
+  };
+  f.addEventListener("input", e => { e.target.removeAttribute("aria-invalid"); read(); save(); });
+  f.addEventListener("submit", e => {
+    e.preventDefault();
+    read();
+    const names = S.players.map(p => p.name);
+    const bad = ids().filter(i => !names[i] || names.indexOf(names[i]) !== i);
+    ids().forEach(i => f["n" + i].toggleAttribute("aria-invalid", false));
+    if (bad.length) {
+      bad.forEach(i => f["n" + i].setAttribute("aria-invalid", "true"));
+      $("#err").textContent = names[bad[0]]
+        ? `「${names[bad[0]]}」が2回入っています。見分けがつく名前に変えてください。`
+        : `${bad[0] + 1}人目の名前を入れてください。`;
+      f["n" + bad[0]].focus();
+      return;
+    }
+    S = newGame(S.players, S.happenings);
+    angle = 0;
+    render();
+    scrollTo(0, 0);
+  });
+}
+
+function renderPlay() {
+  const rest = left();
+  const last = S.phase === "spin" && rest.length === 1;
+  app.innerHTML = `
+    <div class="wheelbox">${wheelSvg(rest.map(g => ({ paper: S.papers[g], text: hint(g) })))}</div>
+    <div>
+      <h2 class="lead">${name(me())}の番です</h2>
+      <p class="sub">${last ? "残りはあと1つ。どんな包みでしょう？" : "自分の包みには止まりません。"}</p>
+      <div class="actions"><button class="btn" id="go" type="button">${last ? "最後の包みを開ける" : "ルーレットを回す"}</button></div>
+      ${tagsHtml()}
+    </div>`;
+  $("#go").onclick = () => last ? landed() : spin(rest);
+}
+
+function spin(rest) {
+  if (spinning) return;
+  spinning = true;
+  $("#go").disabled = true;
+  $("#go").textContent = "回っています…";
+  $("#restart").hidden = true;
+  if (matchMedia("(max-width: 860px)").matches) scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  const a = 360 / rest.length, t = rest.indexOf(S.plan[me()]);
+  const stop = -(t + .5 + (Math.random() * .7 - .35)) * a;
+  const from = angle % 360;
+  const turns = calm ? 1 : 7;
+  const to = from + turns * 360 + (((stop - from) % 360) + 360) % 360;
+  const ms = calm ? 900 : 6000, start = performance.now();
+  let cell = Math.floor(from / a), over = false;
+  const finish = () => {
+    if (over) return;
+    over = true;
+    angle = to % 360;
+    $("#disc").setAttribute("transform", `rotate(${angle})`);
+    setTimeout(() => { spinning = false; landed(); }, 700);
+  };
+  const frame = now => {
+    if (over) return;
+    const k = Math.min((now - start) / ms, 1);
+    const r = from + (to - from) * (1 - Math.pow(1 - k, 4));
+    $("#disc").setAttribute("transform", `rotate(${r})`);
+    const c = Math.floor(r / a);
+    if (c !== cell) { cell = c; tick(); }
+    k < 1 ? requestAnimationFrame(frame) : finish();
+  };
+  requestAnimationFrame(frame);
+  setTimeout(finish, ms + 400); // 画面が裏に回っても必ず止まる
+}
+
+function landed() {
+  S.got[me()] = S.plan[me()];
+  S.phase = "reveal";
+  S.revealed = false;
+  angle = 0;
+  render();
+}
+
+function nextTurn() {
+  S.turn++;
+  S.card = S.cards = S.swapped = null;
+  S.phase = S.turn === N ? "done" : "spin";
+  render();
+  if (S.phase === "done") fanfare();
+  else $("#go").focus();
+}
+
+function renderDone() {
+  const canFlip = !S.before && flipOptions(S).length > 0;
+  app.innerHTML = `
+    <div class="wheelbox">${wheelSvg(S.order.map(p => ({ paper: S.papers[S.got[p]], text: S.players[p].name + "さん" })))}</div>
+    <div>
+      <h2 class="lead">${S.before ? "どんでん返しのあと、これで決定です" : "5人全員の包みが決まりました"}</h2>
+      <p class="sub">${S.before ? "包みを受け取って、いっせいに開けましょう。" : canFlip ? "このまま受け取るか、最後に一度だけ全員分をまぜ直すか。多数決で決めてください。" : "リボンで守られた人が多いので、どんでん返しは起こせません。"}</p>
+      ${tagsHtml()}
+      <div class="actions">
+        ${canFlip ? `<button class="btn" id="flip" type="button">どんでん返しを起こす</button>` : ""}
+      </div>
+    </div>`;
+  if (canFlip) $("#flip").onclick = () => { ask = "flip"; render(); };
+}
+
+/* ---------- 発表・カード ---------- */
+function sheet(paper, body) {
+  dlg.innerHTML = `<div class="sheet">${paper}<div class="sheetbody">${body}</div></div>`;
+  if (!dlg.open) dlg.showModal();
+  const b = dlg.querySelector("button");
+  if (b) b.focus();
+}
+const plain = i => `<svg class="wrap" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p${i})"/></svg>`;
+const button = (id, text, quiet) => `<button class="btn${quiet ? " quiet" : ""}" id="${id}" type="button">${text}</button>`;
+
+function renderDialog() {
+  if (ask === "restart") {
+    sheet("", `<h2>最初からやり直しますか？</h2><p>いまの結果は消えます。名前とヒントは残ります。</p>
+      <div class="actions">${button("no", "続ける", true)}${button("yes", "やり直す")}</div>`);
+    $("#no").onclick = () => { ask = null; render(); };
+    $("#yes").onclick = () => { ask = null; angle = 0; S = { phase: "setup", players: S.players, happenings: S.happenings }; render(); };
+    return;
+  }
+  if (ask === "flip") {
+    sheet(plain(4), `<h2>どんでん返しを起こしますか？</h2><p>リボンで守られた人以外の包みをまぜ直します。一度きりで、元には戻せません。</p>
+      <div class="actions">${button("no", "このまま受け取る", true)}${button("yes", "どんでん返しを起こす")}</div>`);
+    $("#no").onclick = () => { ask = null; render(); };
+    $("#yes").onclick = flip;
+    return;
+  }
+  if (ask === "shuffling") {
+    sheet(plain(4), `<h2>まぜています…</h2><p>さあ、誰の包みがどこへ行くでしょう。</p>`);
+    return;
+  }
+  if (S.phase === "reveal") return renderReveal();
+  if (S.phase === "cards") return renderCards();
+  if (S.phase === "result") return renderResult();
+  if (dlg.open) dlg.close();
+  dlg.innerHTML = "";
+}
+
+function renderReveal() {
+  const p = me(), g = S.got[p];
+  if (!S.revealed) {
+    sheet(swatch(g, "wrap"), `<p>${name(p)}に当たったのは</p><h2>「${esc(hint(g))}」</h2><p>贈り主は…</p>`);
+    drum(1.8);
+    setTimeout(() => { S.revealed = true; render(); fanfare(); confetti(); }, 2000);
+    return;
+  }
+  sheet(swatch(g, "wrap"), `<p>${name(p)}に当たったのは「${esc(hint(g))}」</p><h2 class="giver">${name(g)}の包みでした！</h2>
+    <div class="actions">${button("ok", S.happenings ? "ハプニングカードをひく" : S.turn === N - 1 ? "結果を見る" : "次の人へ")}</div>`);
+  $("#ok").onclick = () => {
+    if (!S.happenings) return nextTurn();
+    S.cards = makeCards(S, p);
+    S.phase = "cards";
+    render();
+  };
+}
+
+function renderCards() {
+  sheet("", `<h2>${name(me())}、1枚選んでください</h2><p>${S.cards.includes("swap") ? "交換のチャンス、お守り、ミッションのどれかが出ます。" : "お守り、ミッション、平和のどれかが出ます。"}</p>
+    <div class="cards">${S.cards.map((c, i) => `<button class="card" type="button" data-i="${i}" aria-label="${i + 1}枚目のカード"></button>`).join("")}</div>`);
+  dlg.querySelectorAll(".card").forEach(b => b.onclick = () => {
+    S.card = S.cards[b.dataset.i];
+    if (S.card === "guard") S.guard[me()] = true;
+    S.phase = "result";
+    [392, 587, 880].forEach((f, i) => tone(f, i * .08, .15));
+    render();
+  });
+}
+
+function renderResult() {
+  const p = me(), next = button("ok", S.turn === N - 1 ? "結果を見る" : "次の人へ");
+  if (S.card === "swap" && S.swapped === null) {
+    sheet(plain(1), `<h2>交換のチャンス！</h2><p>いま持っているのは${name(S.got[p])}の包み「${esc(hint(S.got[p]))}」。取り替えたい相手を選べます。</p>
+      <div class="partners">${partners(S, p).map(q => `<button class="partner" type="button" data-q="${q}">${name(q)}と交換する（${name(S.got[q])}の包み「${esc(hint(S.got[q]))}」）</button>`).join("")}</div>
+      <div class="actions">${button("ok", "交換しない", true)}</div>`);
+    dlg.querySelectorAll(".partner").forEach(b => b.onclick = () => {
+      const q = +b.dataset.q;
+      [S.got[p], S.got[q]] = [S.got[q], S.got[p]];
+      S.swapped = q;
+      fanfare();
+      render();
+    });
+  } else if (S.card === "swap") {
+    sheet(swatch(S.got[p], "wrap"), `<h2>${name(S.swapped)}と交換しました</h2><p>${name(p)}は${name(S.got[p])}の包み、${name(S.swapped)}は${name(S.got[S.swapped])}の包みになりました。</p><div class="actions">${next}</div>`);
+  } else if (S.card === "guard") {
+    sheet(plain(0), `<h2>お守りのリボン！</h2><p>${name(p)}の包みはもう動きません。交換も、最後のどんでん返しも受けません。</p><div class="actions">${next}</div>`);
+  } else if (S.card === "mission") {
+    sheet(plain(2), `<h2>ミッション！</h2><p>${name(p)}は、${S.missions[S.turn]}。</p><div class="actions">${next}</div>`);
+  } else {
+    sheet(plain(3), `<h2>平和</h2><p>何も起こりません。みんなで拍手！</p><div class="actions">${next}</div>`);
+  }
+  $("#ok").onclick = nextTurn;
+}
+
+function flip() {
+  const options = flipOptions(S);
+  const result = options[Math.floor(Math.random() * options.length)];
+  ask = "shuffling";
+  render();
+  drum(2.4);
+  setTimeout(() => {
+    S.before = S.got;
+    S.got = result;
+    ask = null;
+    render();
+    fanfare();
+  }, 2600);
+}
+
+dlg.addEventListener("cancel", e => {
+  e.preventDefault();
+  if (ask === "restart" || ask === "flip") { ask = null; render(); }
+});
+$("#sound").onclick = () => { soundOn = !soundOn; $("#sound").textContent = soundOn ? "音を消す" : "音を出す"; };
+$("#restart").onclick = () => { ask = "restart"; render(); };
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プレゼントあみだくじ</title>
+<style>
+:root {
+  --ice: #d5e6ef;
+  --snow: #ffffff;
+  --navy: #17305a;
+  --track: #7f9dba;
+  --ribbon: #c91f37;
+  --soft: #45608a;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ice);
+  color: var(--navy);
+  font-family: "UD デジタル 教科書体 NP-B", "UD Digi Kyokasho NP-B", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.7;
+  word-break: auto-phrase;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 4px solid #e07a00; outline-offset: 3px; }
+h1, h2, p, ol { margin: 0; padding: 0; }
+ol { list-style: none; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+header {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  max-width: 1160px; margin: 0 auto; padding: 16px 28px 0;
+}
+h1 { font-size: 24px; line-height: 1.3; }
+.tools { display: flex; gap: 20px; }
+.textbtn {
+  background: none; border: 0; padding: 6px 0; font-size: 16px; color: var(--soft);
+  text-decoration: underline; text-underline-offset: 5px; white-space: nowrap;
+}
+.textbtn:hover { color: var(--navy); }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: "board talk" "board people";
+  grid-template-rows: auto 1fr;
+  column-gap: 48px; row-gap: 24px;
+  max-width: 1160px; margin: 0 auto; padding: 12px 28px 28px;
+}
+.board { grid-area: board; width: 100%; max-width: calc((100vh - 100px) * var(--ar, .75)); min-width: min(100%, calc(560px * var(--ar, .75))); margin: 0 auto; }
+.board svg { display: block; width: 100%; height: auto; overflow: visible; }
+.talk { grid-area: talk; padding-top: 24px; }
+.people { grid-area: people; }
+
+.lead { font-size: 32px; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.sub { margin-top: 8px; color: var(--soft); }
+.actions { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.btn {
+  border: 0; border-radius: 999px; padding: 13px 32px;
+  font-size: 21px; line-height: 1.4; background: var(--ribbon); color: #fff;
+}
+.btn:hover { background: #a9152a; }
+.btn:active { transform: translateY(2px); }
+.btn:disabled { background: #7a8ba5; cursor: default; transform: none; }
+.btn.quiet { background: transparent; color: var(--navy); box-shadow: inset 0 0 0 2px currentColor; }
+.btn.quiet:hover { background: rgba(23, 48, 90, .08); }
+
+.people li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; padding: 7px 0; }
+.face {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; border: 4px solid; font-size: 22px; line-height: 1;
+}
+.people .who { font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.people .what { font-size: 16px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }
+.people .now .who { text-decoration: underline; text-decoration-thickness: 4px; text-underline-offset: 5px; text-decoration-color: var(--ribbon); }
+
+main.wide { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.wide .people li { grid-template-columns: 36px 1fr; padding: 3px 0; }
+.wide .people .face { width: 36px; height: 36px; font-size: 18px; border-width: 3px; }
+.wide .people .who { font-size: 17px; line-height: 1.25; }
+.wide .people .what { font-size: 14px; line-height: 1.3; }
+/* 人数 */
+.count { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.count output { font-size: 26px; min-width: 3.2em; text-align: center; }
+.count button { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--navy); color: #fff; font-size: 26px; line-height: 1; }
+.count button:hover { background: #28497f; }
+.count button:disabled { background: #a9b9cb; cursor: default; }
+
+/* 入力 */
+main.setup { grid-template-areas: "board talk"; grid-template-rows: auto; align-items: start; }
+.entry { margin-top: 18px; display: grid; gap: 10px; }
+.row { display: grid; grid-template-columns: 44px 1fr 1.25fr; gap: 12px; align-items: end; }
+.row label { font-size: 15px; color: var(--soft); }
+.row input { display: block; width: 100%; border: 2px solid var(--track); border-radius: 6px; padding: 7px 10px; background: #fff; color: var(--navy); }
+.row input::placeholder { color: #62779a; }
+.row input[aria-invalid="true"] { border-color: var(--ribbon); box-shadow: 0 0 0 2px var(--ribbon); }
+.check { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.check input { width: 24px; height: 24px; accent-color: var(--ribbon); flex: none; }
+.error { min-height: 1.7em; margin: 6px 0; color: #a9152a; }
+
+/* あみだ */
+.pick, .slot { cursor: pointer; }
+.pick circle { fill: #fff; stroke: var(--navy); stroke-width: 4; }
+.pick:hover circle { fill: #ffe3a6; }
+.slot .dash { stroke: var(--soft); stroke-width: 4; stroke-dasharray: 3 9; stroke-linecap: round; }
+.slot:hover .dash { stroke: var(--ribbon); stroke-width: 9; stroke-dasharray: none; }
+svg text { fill: var(--navy); text-anchor: middle; }
+
+dialog {
+  width: 100vw; height: 100vh; max-width: none; max-height: none;
+  border: 0; margin: 0; padding: 16px; background: transparent; color: var(--navy); overflow: auto;
+}
+dialog::backdrop { background: rgba(15, 32, 62, .78); }
+dialog[open] { display: grid; place-items: center; }
+.sheet { width: min(100%, 660px); background: #fff; border-radius: 10px; overflow: hidden; text-align: center; }
+.wrap { display: block; width: 100%; height: 140px; }
+.sheetbody { padding: 24px 28px 32px; }
+.sheet h2 { font-size: 34px; line-height: 1.4; text-wrap: balance; overflow-wrap: anywhere; }
+.sheet p { margin-top: 8px; overflow-wrap: anywhere; }
+.sheet .actions { justify-content: center; }
+.giver { color: var(--ribbon); }
+.bit { position: fixed; top: -30px; width: 12px; height: 12px; border-radius: 50%; pointer-events: none; }
+
+@media (max-width: 860px) {
+  main, main.setup, main.wide { grid-template-columns: minmax(0, 1fr); grid-template-areas: "talk" "board" "people"; grid-template-rows: auto; row-gap: 12px; padding: 8px 16px 28px; }
+  main.setup .board { display: none; }
+  header { padding: 12px 16px 0; gap: 10px; flex-wrap: wrap; row-gap: 0; }
+  h1 { font-size: 17px; }
+  .tools { gap: 12px; }
+  .textbtn { font-size: 14px; }
+  .talk { padding-top: 6px; }
+  .board { max-width: 460px; min-width: 0; }
+  .lead, .sheet h2 { font-size: 25px; }
+  .sub { font-size: 16px; }
+  .row { grid-template-columns: 38px 1fr 1.2fr; gap: 8px; }
+  .row .face { width: 38px; height: 38px; }
+  .wrap { height: 100px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="p0" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#c91f37"/><rect width="9" height="28" fill="#fbfcfa"/></pattern>
+    <pattern id="p1" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="32" fill="#f2b632"/><circle cx="8" cy="8" r="5" fill="#12302f"/><circle cx="24" cy="24" r="5" fill="#12302f"/></pattern>
+    <pattern id="p2" width="36" height="36" patternUnits="userSpaceOnUse"><rect width="36" height="36" fill="#fbe3e7"/><rect width="18" height="36" fill="#f08ca1" opacity=".65"/><rect width="36" height="18" fill="#f08ca1" opacity=".65"/></pattern>
+    <pattern id="p3" width="40" height="20" patternUnits="userSpaceOnUse"><rect width="40" height="20" fill="#d9eef7"/><g fill="none" stroke="#2279a8" stroke-width="2.5"><path d="M0 20a20 20 0 0 1 40 0M8 20a12 12 0 0 1 24 0M16 20a4 4 0 0 1 8 0"/><path d="M-20 10a20 20 0 0 1 40 0M20 10a20 20 0 0 1 40 0" opacity=".45"/></g></pattern>
+    <pattern id="p4" width="44" height="44" patternUnits="userSpaceOnUse"><rect width="44" height="44" fill="#3b2a5c"/><path d="M12 3l9 17H3zM34 25l9 17H25z" fill="#8fd3b0"/><circle cx="33" cy="11" r="3" fill="#f2b632"/><circle cx="12" cy="33" r="3" fill="#f2b632"/></pattern>
+    <pattern id="p5" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#fbfcfa"/><rect width="24" height="11" fill="#1d8050"/></pattern>
+    <pattern id="p6" width="30" height="30" patternUnits="userSpaceOnUse"><rect width="30" height="30" fill="#fbfcfa"/><circle cx="8" cy="8" r="6" fill="#c91f37"/><circle cx="23" cy="23" r="6" fill="#c91f37"/></pattern>
+    <pattern id="p7" width="36" height="36" patternUnits="userSpaceOnUse"><rect width="36" height="36" fill="#17305a"/><path d="M10 3v14M3 10h14M28 21v14M21 28h14" stroke="#fff" stroke-width="3"/></pattern>
+    <pattern id="p8" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="28" height="28" fill="#ffd9a8"/><rect width="14" height="14" fill="#e07a00"/><rect x="14" y="14" width="14" height="14" fill="#e07a00"/></pattern>
+    <pattern id="p9" width="40" height="22" patternUnits="userSpaceOnUse"><rect width="40" height="22" fill="#0b8387"/><path d="M0 17L10 6l10 11L30 6l10 11" fill="none" stroke="#fbe3e7" stroke-width="4"/></pattern>
+  </defs>
+</svg>
+
+<header>
+  <h1>プレゼントあみだくじ</h1>
+  <div class="tools">
+    <button class="textbtn" id="sound" type="button">音を消す</button>
+    <button class="textbtn" id="restart" type="button">最初からやり直す</button>
+  </div>
+</header>
+<p class="hidden" id="live" aria-live="polite"></p>
+<main id="app"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+"use strict";
+const MIN = 3, MAX = 10;               // 選べる人数
+let N = 5;                             // いまの人数
+const ROWS = 12, EDGE = 6;             // 横線の段数と、雪が始まる段
+const KEY = "present-amida-v1";
+const COLORS = ["#c91f37", "#1671b8", "#1d8050", "#c26500", "#7a3fb0", "#0b8387", "#cf3f8a", "#6d5c10", "#505861", "#17305a"];
+const FACES = ["🦌", "⛄", "🐧", "🐻", "🦊", "🐰", "🐼", "🦉", "🐱", "🐭"];
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = s => document.querySelector(s);
+const app = $("#app"), dlg = $("#dlg");
+const esc = t => String(t).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const ids = () => [...Array(N).keys()];
+
+/* ---------- くじのきまり ---------- */
+function shuffle(a) {
+  a = a.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+// 横線は、となりの横線とつながらない場所にだけ引ける
+function freeSlots(rungs, from, to) {
+  const out = [];
+  for (let r = from; r < to; r++) for (let g = 0; g < N - 1; g++)
+    if (!rungs.some(x => x.r === r && Math.abs(x.g - g) <= 1)) out.push({ g, r });
+  return out;
+}
+function addRandom(rungs, from, to, count) {
+  const added = [];
+  for (let i = 0; i < count; i++) {
+    const f = freeSlots([...rungs, ...added], from, to);
+    if (f.length) added.push(f[Math.floor(Math.random() * f.length)]);
+  }
+  return added;
+}
+const step = (line, r, rungs) => rungs.some(x => x.r === r && x.g === line) ? line + 1 : rungs.some(x => x.r === r && x.g === line - 1) ? line - 1 : line;
+function goal(line, rungs) {
+  for (let r = 0; r < ROWS; r++) line = step(line, r, rungs);
+  return line;
+}
+// いたずら：必ず誰かの行き先が変わるものだけを選ぶ
+function makePrank(top, low) {
+  const before = String(ids().map(l => goal(l, [...top, ...low])));
+  for (;;) {
+    const kind = ["add", "erase", "mirror"][Math.floor(Math.random() * 3)];
+    let next, removed = [];
+    if (kind === "add") next = [...low, ...addRandom(low, EDGE, ROWS, 2).map(x => ({ ...x, santa: true }))];
+    else if (kind === "erase") { const s = shuffle(low); removed = s.slice(0, 2); next = s.slice(2); }
+    else next = low.map(x => ({ g: N - 2 - x.g, r: x.r, santa: true }));
+    if (String(ids().map(l => goal(l, [...top, ...next]))) !== before) return { kind, next, removed };
+  }
+}
+// 自分の包みが自分に当たらない組み合わせを、どれも同じ確率で1つ選ぶ
+function drawPlan() {
+  let p;
+  do { p = shuffle(ids()); } while (p.some((g, i) => g === i));
+  return p;
+}
+function newGame(players, santa) {
+  N = players.length;
+  // 全員が1本ずつ書き足しても、必ず場所が残る本数にしている
+  const base = addRandom([], 0, EDGE, N - 2);
+  return {
+    phase: "pick", players, santa, order: shuffle(ids()), papers: shuffle(ids()),
+    base, low: addRandom([], EDGE, ROWS, N), picks: [], drawn: [],
+    prank: null, boxes: null, opened: 0, revealed: true
+  };
+}
+const blank = () => ({ phase: "setup", santa: true, players: ids().map(() => ({ name: "", hint: "" })) });
+
+/* ---------- 保存 ---------- */
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.players.length >= MIN && s.players.length <= MAX && ["setup", "pick", "draw", "ready", "clear", "prank", "open", "done"].includes(s.phase)) { N = s.players.length; return s; }
+  } catch (e) { /* 保存がなければ新しく始める */ }
+  return blank();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* 保存できなくても遊べる */ } }
+let spare = [];        // 人数を減らしたときの入力（増やすと戻る）
+let S = load(), busy = false, ask = false, soundOn = true, byKey = false;
+
+/* ---------- 音 ---------- */
+let ac;
+function tone(freq, at = 0, len = .12, vol = .15, type = "triangle") {
+  if (!soundOn) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+  } catch (e) { /* 音が出せない環境では無音で続ける */ }
+}
+const drum = sec => { for (let t = 0; t < sec; t += .06) tone(95 + Math.random() * 20, t, .07, .12 + .12 * t / sec); };
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .11, i === 3 ? .7 : .18, .18));
+const bells = () => { for (let i = 0; i < 12; i++) tone(i % 2 ? 2093 : 2637, i * .11, .1, .07, "sine"); };
+
+function snowfall() {
+  if (calm) return;
+  for (let i = 0; i < 50; i++) {
+    const b = document.createElement("i");
+    b.className = "bit";
+    b.style.left = Math.random() * 100 + "vw";
+    b.style.background = i % 3 ? "#fff" : COLORS[i % N];
+    dlg.append(b);
+    b.animate([{ transform: "none" }, { transform: `translate(${Math.random() * 160 - 80}px, 110vh)` }],
+      { duration: 1800 + Math.random() * 1800, delay: Math.random() * 300 }).onfinish = () => b.remove();
+  }
+}
+
+/* ---------- あみだの絵 ---------- */
+const gap = () => Math.min(150, Math.max(78, 460 / (N - 1)));
+const W = () => 140 + gap() * (N - 1);
+const X = l => 70 + gap() * l, Y = r => 120 + (r + 1) * 45;
+const START = 70, MID = Y(EDGE - .5), END = 692;
+const player = i => esc(S.players[i].name) + "さん";
+const hint = g => esc(S.players[g].hint || "ヒントなし");
+const topRungs = () => [...S.base, ...S.drawn];
+const allRungs = () => [...topRungs(), ...S.low];
+const lineOf = p => S.picks[S.order.indexOf(p)];
+const goalOf = p => goal(lineOf(p), allRungs());
+
+// 全員が同じ高さを同じ速さで進む道すじ。at は、その点に着く時刻（秒）
+function route(part, down, across) {
+  const [from, to, y0, y1] = part === 1 ? [0, EDGE, START, MID] : [EDGE, ROWS, MID, END];
+  const rungs = allRungs(), pos = {}, pts = {};
+  let t = 0;
+  S.order.slice(0, S.picks.length).forEach(p => {
+    let l = lineOf(p);
+    for (let r = 0; r < from; r++) l = step(l, r, rungs);
+    pos[p] = l;
+    pts[p] = [{ x: X(l), y: y0, at: 0 }];
+  });
+  for (let r = from; r < to; r++) {
+    t += down;
+    const any = rungs.some(x => x.r === r);
+    for (const p in pos) {
+      const n = step(pos[p], r, rungs), y = Y(r) + (n - pos[p]) * -4;
+      pts[p].push({ x: X(pos[p]), y, at: t });
+      if (any) pts[p].push({ x: X(n), y, at: t + across });
+      pos[p] = n;
+    }
+    if (any) t += across;
+  }
+  t += down;
+  for (const p in pos) pts[p].push({ x: X(pos[p]), y: y1, at: t });
+  return { pts, total: t };
+}
+const trail = (p, pts) => `<polyline points="${pts.map(a => a.x + "," + a.y).join(" ")}" fill="none" stroke="${COLORS[p]}" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>`;
+const token = (p, x, y) => `<g class="token" data-p="${p}" transform="translate(${x} ${y})"><circle r="24" fill="#fff" stroke="${COLORS[p]}" stroke-width="5"/><text y="9" font-size="26">${FACES[p]}</text></g>`;
+const line = (g, r, color, w, extra = "") => `<line x1="${X(g)}" x2="${X(g + 1)}" y1="${Y(r)}" y2="${Y(r)}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${extra}/>`;
+
+function boardSvg() {
+  const demo = S.phase === "setup";
+  const half = { clear: 1, prank: 1, open: 2, done: 2 }[S.phase] || 0;
+  let s = "";
+  for (let l = 0; l < N; l++) s += `<line x1="${X(l)}" x2="${X(l)}" y1="${START}" y2="714" stroke="#7f9dba" stroke-width="9" stroke-linecap="round"/>`;
+  if (demo) {
+    [[0, 0], [2, 1], [1, 3], [3, 4], [0, 5], [5, 2], [7, 0], [6, 4], [8, 3]].filter(([g]) => g < N - 1).forEach(([g, r]) => s += line(g, r, "#7f9dba", 9));
+  } else {
+    S.base.forEach(x => s += line(x.g, x.r, "#7f9dba", 9));
+    S.drawn.forEach((x, k) => s += line(x.g, x.r, COLORS[S.order[k]], 9, 'opacity=".55"'));
+    S.low.forEach(x => s += line(x.g, x.r, x.santa ? "#c91f37" : "#7f9dba", x.santa ? 13 : 9, x.santa ? 'stroke-dasharray="14 16"' : ""));
+    if (S.prank && S.phase === "prank") S.prank.removed.forEach(x => s += `<g opacity=".8">${line(x.g, x.r, "#c91f37", 3, 'stroke-dasharray="4 10"')}<text x="${(X(x.g) + X(x.g + 1)) / 2}" y="${Y(x.r) - 8}" font-size="17">消えた</text></g>`);
+  }
+  s += `<g id="trails">`;
+  const one = half ? route(1, 1, 1).pts : {}, two = half > 1 ? route(2, 1, 1).pts : {};
+  for (const p in one) s += trail(p, [...one[p], ...(two[p] || [])]);
+  s += `</g>`;
+  if (S.phase === "draw") freeSlots(S.base.concat(S.drawn), 0, EDGE).forEach(x => {
+    const y = Y(x.r);
+    s += `<g class="slot" role="button" tabindex="0" data-g="${x.g}" data-r="${x.r}" aria-label="${x.g + 1}本目と${x.g + 2}本目の間、上から${x.r + 1}段目"><rect x="${X(x.g) + 6}" y="${y - 22}" width="${gap() - 12}" height="44" fill="transparent"/><line class="dash" x1="${X(x.g) + 14}" x2="${X(x.g + 1) - 14}" y1="${y}" y2="${y}"/></g>`;
+  });
+  // 箱
+  const box = Math.min(76, gap() - 12);
+  for (let b = 0; b < N; b++) {
+    const g = S.boxes && S.order.slice(0, S.opened - (S.revealed ? 0 : 1)).some(p => goalOf(p) === b) ? S.boxes[b] : null;
+    s += `<g transform="translate(${X(b)} 720)"><rect x="${-box / 2}" y="0" width="${box}" height="66" rx="5" fill="${g === null ? "#fff" : `url(#p${S.papers[g]})`}" stroke="#17305a" stroke-width="4"/>${g === null ? `<text y="46" font-size="36">？</text>` : `<path d="M0 2c-9-20-34-20-32-4S-8 12 0 2zM0 2c9-20 34-20 32-4S8 12 0 2z" fill="#f2b632" stroke="#17305a" stroke-width="3"/>`}</g>`;
+  }
+  // 雪
+  if (!half) {
+    const y = MID + 14, n = Math.round(W() / 66), w = (W() - 12) / n;
+    const puffs = Array.from({ length: n }, (_, i) => `q${w / 2} ${i % 2 ? -34 : -26} ${w} ${i % 2 ? 5 : -5}`).join("") + (n % 2 ? "v5" : "");
+    s += `<g id="snow"><path d="M6 ${y}${puffs}V690q0 14-14 14H20q-14 0-14-14z" fill="#fff"/>
+      <text x="${W() / 2}" y="${y + 120}" font-size="54">❄️</text><text x="${W() / 2}" y="${y + 172}" font-size="22">雪の下にも横線があります</text></g>`;
+  }
+  // 上の名前と丸
+  for (let l = 0; l < N; l++) {
+    const k = demo ? l : S.picks.indexOf(l);
+    if (k < 0) {
+      s += S.phase === "pick" ? `<g class="pick" role="button" tabindex="0" data-l="${l}" aria-label="左から${l + 1}本目の線を選ぶ" transform="translate(${X(l)} ${START})"><circle r="30"/><text y="7" font-size="19">選ぶ</text></g>` : "";
+      continue;
+    }
+    const p = demo ? l : S.order[k];
+    if (!demo) {
+      // 人数が多いときは、名前を上下2段にずらして重なりを防ぐ
+      const two = N > 5, size = Math.min(20, (two ? gap() * 2 - 8 : Math.min(gap(), 115) - 3) / [...S.players[p].name].length);
+      s += `<text x="${X(l)}" y="${two && l % 2 ? 6 : 30}" font-size="${size}">${esc(S.players[p].name)}</text>`;
+    }
+    if (!half) s += token(p, X(l), START);
+  }
+  for (const p in one) { const e = (two[p] || one[p]).at(-1); s += token(p, e.x, e.y); }
+  return `<svg viewBox="0 ${N > 5 ? -16 : 0} ${W()} ${N > 5 ? 816 : 800}" ${demo ? 'aria-hidden="true"' : 'role="group" aria-label="あみだくじ"'}>${s}<text id="santa" x="-80" y="${Y(8)}" font-size="110" visibility="hidden">🎅</text></svg>`;
+}
+
+/* ---------- 画面 ---------- */
+const btn = (id, text, quiet) => `<button class="btn${quiet ? " quiet" : ""}" id="${id}" type="button">${text}</button>`;
+function words() {
+  const p = { pick: S.order[S.picks.length], draw: S.order[S.drawn.length], open: S.order[S.opened - (S.revealed ? 0 : 1)] }[S.phase];
+  switch (S.phase) {
+    case "pick": return [p, `${player(p)}、線を選んでください`, "上の丸のうち、空いているものを1つ選びます。", ""];
+    case "draw": return [p, `${player(p)}、横線を1本書き足してください`, "点線の好きな場所を選びます。自分の行き先も、ほかの人の行き先も変わります。", ""];
+    case "ready": return [null, "準備ができました", `${N}人いっせいにすべり出します。自分の動物から目を離さないでください。`, btn("go", "いっせいにスタート")];
+    case "clear": return [null, "雪がとけました", S.santa ? "このまま進むとどの箱に着くか、線を指でなぞってみてください。読めたら、サンタを呼びます。" : "このまま進むとどの箱に着くか、線を指でなぞってみてください。", S.santa ? btn("call", "いたずらサンタを呼ぶ") : btn("go", "続きをすべる")];
+    case "prank": return [null, { add: "サンタが横線を2本足しました！", erase: "サンタが横線を2本消しました！", mirror: "サンタが横線を左右さかさまにしました！" }[S.prank.kind], "行き先が変わった人がいます。もう一度なぞってみてください。", btn("go", "続きをすべる")];
+    case "open": return [p, "全員ゴールしました", "箱の中身は、ひとりずつ開けて確かめます。", btn("open", `${player(p)}の箱を開ける`)];
+    default: return [null, `${N}人全員の包みが決まりました`, "包みを受け取って、いっせいに開けましょう。", ""];
+  }
+}
+
+function render() {
+  N = S.players.length;
+  save();
+  $("#restart").hidden = S.phase === "setup";
+  app.className = S.phase === "setup" ? "setup" : N > 6 ? "wide" : "";
+  if (S.phase === "setup") { renderSetup(); renderDialog(); return; }
+  const [now, title, sub, action] = words();
+  const undo = ["pick", "draw", "ready"].includes(S.phase) && S.picks.length;
+  app.innerHTML = `
+    <div class="talk"><h2 class="lead">${title}</h2><p class="sub">${sub}</p>
+      ${action || undo ? `<div class="actions">${action}${undo ? `<button class="textbtn" id="undo" type="button">1つ前に戻す</button>` : ""}</div>` : ""}</div>
+    <div class="board" style="--ar:${(W() / 816).toFixed(3)}">${boardSvg()}</div>
+    <ol class="people">${S.order.map((p, k) => {
+      const open = S.boxes && k < S.opened - (S.revealed ? 0 : 1), g = open ? S.boxes[goalOf(p)] : null;
+      const what = open ? `${player(g)}の包み「${hint(g)}」` : p === now ? "いまの番" : S.phase === "pick" ? (k < S.picks.length ? "線を選びました" : "順番待ち") : S.phase === "draw" ? (k < S.drawn.length ? "横線を書き足しました" : "順番待ち") : S.phase === "open" ? "まだ開けていません" : "";
+      return `<li class="${p === now ? "now" : ""}"><span class="face" style="border-color:${COLORS[p]}" aria-hidden="true">${FACES[p]}</span><div><div class="who">${player(p)}</div><div class="what">${what}</div></div></li>`;
+    }).join("")}</ol>`;
+  $("#live").textContent = $(".lead").textContent;
+  const on = (sel, f) => { const e = $(sel); if (e) e.onclick = f; };
+  on("#undo", undoOne);
+  on("#go", () => slide(S.phase === "ready" ? 1 : 2));
+  on("#call", callSanta);
+  on("#open", () => { S.opened++; S.revealed = false; render(); });
+  app.querySelectorAll(".pick").forEach(e => press(e, () => {
+    S.picks.push(+e.dataset.l);
+    if (S.picks.length === N) S.phase = "draw";
+    tone(660); render();
+  }));
+  app.querySelectorAll(".slot").forEach(e => press(e, () => {
+    S.drawn.push({ g: +e.dataset.g, r: +e.dataset.r });
+    if (S.drawn.length === N) S.phase = "ready";
+    tone(520); tone(780, .08); render();
+  }));
+  if (byKey) { byKey = false; const e = app.querySelector(".pick, .slot, .btn"); if (e) e.focus(); }
+  renderDialog();
+}
+function press(el, f) {
+  el.onclick = f;
+  el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); byKey = true; f(); } };
+}
+function undoOne() {
+  if (S.drawn.length) { S.drawn.pop(); S.phase = "draw"; }
+  else { S.picks.pop(); S.phase = "pick"; }
+  render();
+}
+
+function slide(part) {
+  if (busy) return;
+  busy = true;
+  if (part === 2) {
+    // 行き先が確定してから、自分の包みに当たらないように箱の中身を決める
+    const plan = drawPlan();
+    S.boxes = Array(N);
+    ids().forEach(p => S.boxes[goalOf(p)] = plan[p]);
+  }
+  app.querySelectorAll(".actions").forEach(e => e.remove());
+  $(".lead").textContent = part === 1 ? "すべっています…" : "さあ、どの箱に着くでしょう";
+  $(".sub").textContent = "";
+  $("#restart").hidden = true;
+  if (matchMedia("(max-width: 860px)").matches) $(".board").scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+  const { pts, total } = calm ? route(part, .05, .05) : part === 1 ? route(1, .24, .34) : route(2, .4, .55);
+  const before = part === 2 ? route(1, 1, 1).pts : {};
+  const trails = $("#trails"), tokens = {};
+  app.querySelectorAll(".token").forEach(e => tokens[e.dataset.p] = e);
+  const start = performance.now();
+  let beat = -1, over = false;
+  const draw = t => {
+    let html = "";
+    for (const p in pts) {
+      const a = pts[p];
+      let i = a.findIndex(q => q.at > t);
+      if (i < 0) i = a.length;
+      const u = a[i - 1], v = a[i], k = v ? (t - u.at) / (v.at - u.at) : 0;
+      const at = v ? { x: u.x + (v.x - u.x) * k, y: u.y + (v.y - u.y) * k } : u;
+      html += trail(p, [...(before[p] || []), ...a.slice(0, i), at]);
+      tokens[p].setAttribute("transform", `translate(${at.x} ${at.y})`);
+    }
+    trails.innerHTML = html;
+  };
+  const finish = () => {
+    if (over) return;
+    over = true;
+    draw(total);
+    S.phase = part === 1 ? "clear" : "open";
+    save();
+    const snow = $("#snow");
+    if (snow && !calm) snow.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(40px)" }], { duration: 1200, fill: "forwards" });
+    if (part === 2) fanfare();
+    setTimeout(() => { busy = false; render(); }, part === 1 ? 1250 : 500);
+  };
+  const frame = now => {
+    if (over) return;
+    const t = (now - start) / 1000;
+    if (t >= total) return finish();
+    draw(Math.max(t, 0));
+    const b = Math.floor(t / .22);
+    if (b !== beat) { beat = b; tone(300 + (b % 4) * 60, 0, .06, .07); }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  setTimeout(finish, total * 1000 + 400); // 画面が裏に回っても必ず着く
+}
+
+function callSanta() {
+  if (busy) return;
+  busy = true;
+  $("#call").disabled = true;
+  $("#restart").hidden = true;
+  bells();
+  const santa = $("#santa");
+  santa.setAttribute("visibility", "visible");
+  if (!calm) santa.animate([{ transform: "translateX(0)" }, { transform: `translate(${W() / 2 + 70}px, -40px)` }, { transform: `translateX(${W() + 160}px)` }], { duration: 1700, fill: "forwards" });
+  setTimeout(() => {
+    S.prank = makePrank(topRungs(), S.low);
+    S.low = S.prank.next;
+    S.phase = "prank";
+    busy = false;
+    tone(200, 0, .3, .2, "sawtooth");
+    render();
+  }, calm ? 300 : 1700);
+}
+
+function renderSetup() {
+  app.innerHTML = `
+    <div class="board" style="--ar:${(W() / 816).toFixed(3)}">${boardSvg()}</div>
+    <form class="talk" id="form" novalidate>
+      <h2 class="lead">参加する人の名前と、包みのヒントを入れてください</h2>
+      <p class="sub">ヒントは箱を開けるときに出ます。誰の包みかは、その直後に発表します。</p>
+      <div class="count" role="group" aria-label="参加人数"><span>参加人数</span>
+        <button type="button" id="less" aria-label="1人減らす" ${N <= MIN ? "disabled" : ""}>−</button>
+        <output>${N}人</output>
+        <button type="button" id="more" aria-label="1人増やす" ${N >= MAX ? "disabled" : ""}>＋</button>
+      </div>
+      <div class="entry">${S.players.map((p, i) => `
+        <div class="row"><span class="face" style="border-color:${COLORS[i]}" aria-hidden="true">${FACES[i]}</span>
+          <label>${i + 1}人目の名前<input name="n${i}" maxlength="8" autocomplete="off" value="${esc(p.name)}"></label>
+          <label>ヒント（なくてもOK）<input name="h${i}" maxlength="12" autocomplete="off" value="${esc(p.hint)}" placeholder="${["ふわふわ", "冬に大活躍", "食べものです", "机に置ける", "実は自分も欲しい"][i] || ""}"></label>
+        </div>`).join("")}</div>
+      <label class="check"><input type="checkbox" name="santa" ${S.santa ? "checked" : ""}>途中でいたずらサンタを呼ぶ</label>
+      <p class="error" id="err" role="alert"></p>
+      <button class="btn">あみだくじを始める</button>
+    </form>`;
+  const f = $("#form");
+  const read = () => {
+    S.players = ids().map(i => ({ name: f["n" + i].value.trim(), hint: f["h" + i].value.trim() }));
+    S.santa = f.santa.checked;
+  };
+  const resize = (id, change) => $(id).onclick = () => {
+    read();
+    change();
+    render();
+    ($(id).disabled ? $(id === "#less" ? "#more" : "#less") : $(id)).focus();
+  };
+  resize("#less", () => spare.push(S.players.pop()));
+  resize("#more", () => S.players.push(spare.pop() || { name: "", hint: "" }));
+  f.oninput = e => { e.target.removeAttribute("aria-invalid"); read(); save(); };
+  f.onsubmit = e => {
+    e.preventDefault();
+    read();
+    const names = S.players.map(p => p.name);
+    const bad = ids().filter(i => !names[i] || names.indexOf(names[i]) !== i);
+    ids().forEach(i => f["n" + i].removeAttribute("aria-invalid"));
+    if (bad.length) {
+      bad.forEach(i => f["n" + i].setAttribute("aria-invalid", "true"));
+      $("#err").textContent = names[bad[0]]
+        ? `「${names[bad[0]]}」が2回入っています。見分けがつく名前に変えてください。`
+        : `${bad[0] + 1}人目の名前を入れてください。`;
+      f["n" + bad[0]].focus();
+      return;
+    }
+    S = newGame(S.players, S.santa);
+    render();
+    scrollTo(0, 0);
+  };
+}
+
+/* ---------- 箱を開ける ---------- */
+function sheet(paper, body) {
+  dlg.innerHTML = `<div class="sheet">${paper}<div class="sheetbody">${body}</div></div>`;
+  if (!dlg.open) dlg.showModal();
+  const b = dlg.querySelector("button");
+  if (b) b.focus();
+}
+function renderDialog() {
+  if (ask) {
+    sheet("", `<h2>最初からやり直しますか？</h2><p>いまの結果は消えます。名前とヒントは残ります。</p><div class="actions">${btn("no", "続ける", true)}${btn("yes", "やり直す")}</div>`);
+    $("#no").onclick = () => { ask = false; render(); };
+    $("#yes").onclick = () => { ask = false; S = { phase: "setup", players: S.players, santa: S.santa }; render(); };
+    return;
+  }
+  if (S.phase === "open" && !S.revealed) {
+    const p = S.order[S.opened - 1], g = S.boxes[goalOf(p)];
+    const paper = `<svg class="wrap" aria-hidden="true"><rect width="100%" height="100%" fill="url(#p${S.papers[g]})"/></svg>`;
+    sheet(paper, `<p>${player(p)}の箱に入っていたのは</p><h2>「${hint(g)}」</h2><p>贈り主は…</p>`);
+    drum(1.8);
+    setTimeout(() => {
+      sheet(paper, `<p>${player(p)}の箱に入っていたのは「${hint(g)}」</p><h2 class="giver">${player(g)}の包みでした！</h2><div class="actions">${btn("ok", S.opened === N ? "結果を見る" : "次の人へ")}</div>`);
+      fanfare(); snowfall();
+      $("#ok").onclick = () => { S.revealed = true; if (S.opened === N) S.phase = "done"; render(); };
+    }, 2000);
+    return;
+  }
+  if (dlg.open) dlg.close();
+  dlg.innerHTML = "";
+}
+dlg.addEventListener("cancel", e => { e.preventDefault(); if (ask) { ask = false; render(); } });
+$("#sound").onclick = () => { soundOn = !soundOn; $("#sound").textContent = soundOn ? "音を消す" : "音を出す"; };
+$("#restart").onclick = () => { if (!busy) { ask = true; render(); } };
+render();
+</script>
+</body>
+</html>

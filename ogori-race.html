@@ -49,6 +49,7 @@ legend, .label { padding: 0; font-size: 19px; font-weight: 800; }
 .names > div { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 6px; }
 .face { width: 50px; height: 46px; border: 0; border-radius: 6px; background: var(--indigo); padding: 0; font-size: 28px; line-height: 1; }
 .face span { display: block; transform: scaleX(-1); }
+.art { width: 1.22em; height: 1.22em; vertical-align: -.22em; }
 .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; margin-top: 6px; }
 input[type=text] { width: 100%; height: 46px; border: 0; border-radius: 6px; padding: 0 10px; background: var(--chalk); font-size: 16px; }
 input[type=text]::placeholder { color: #7b7096; font-weight: 400; }
@@ -172,6 +173,77 @@ const CH = {
   uchujin: { e: "👽", n: "うちゅうじん", t: "円盤を呼んで、相手を連れ去る", magic: 1, pace: .05, guard: .45, gait: 7, up: { k: "attack", w: "ワレワレハ", s: "{}が円盤を呼んだ！ {t}が連れ去られる！", p: "🛸", q: "円盤", hw: "ビビビ！" } }
 };
 const FIRST = ["usagi", "kame", "cheetah", "dragon", "tora", "uma", "unicorn", "zou", "neko", "obake"];
+/* 絵文字に全身の絵がない4種類は、ここで全身を描く（右向き・100×100）。f は足の形 0 と 1 */
+const limb = (pts, c, w) => `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const shoe = (x, y, a, c) => `<ellipse cx="${x}" cy="${y}" rx="6.5" ry="3.6" fill="${c}" transform="rotate(${a} ${x} ${y})"/>`;
+// 人の形のキャラクターの足。far は奥、near は手前
+const legs = (f, far, near, foot, w = 8) => f
+  ? limb("48,72 61,79 52,87", far, w) + shoe(54, 90, 25, foot) + limb("50,72 51,83 47,92", near, w) + shoe(50, 95, 0, foot)
+  : limb("46,72 37,83 23,82", far, w) + shoe(19, 79, 70, foot) + limb("54,72 69,78 68,90", near, w) + shoe(72, 94, -6, foot);
+const eye = (x, y, r = 3.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff"/><circle cx="${x + r * .3}" cy="${y + r * .1}" r="${r * .55}" fill="#1b1030"/>`;
+const ART = {
+  unicorn: f => {
+    const L = f ? ["31,60 43,72 37,85", "63,60 69,72 58,81", "35,62 49,75 47,89", "60,62 60,77 49,84"] : ["29,58 19,71 8,78", "64,58 79,64 91,70", "34,62 25,76 13,84", "61,62 74,73 87,80"];
+    const hoof = p => { const [x, y] = p.split(" ")[2].split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="#f2b632"/>`; };
+    const hair = (d, w) => ["#ff6f91", "#ffc629", "#4fc27a", "#5aa7ff", "#b07aff"].map((c, i) => `<path d="${d}" transform="translate(${i * -1.7} ${i * 1.9})" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`).join("");
+    return `<defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e3d6f7"/></linearGradient></defs>
+      ${hair(f ? "M22 46C8 40 4 52 9 66" : "M22 45C10 36 3 42 1 52", 4)}
+      ${L.slice(0, 2).map(p => limb(p, "#cdbce8", 7) + hoof(p)).join("")}
+      <path d="M22 44C30 38 46 42 55 41L66 21C70 13 78 14 82 18L95 29C98 33 95 38 90 37L80 35L73 54C70 66 58 68 46 67C32 70 20 66 19 55Z" fill="url(#a)" stroke="#bfa9e0" stroke-width="1.5" stroke-linejoin="round"/>
+      ${L.slice(2).map(p => limb(p, "#f3ecfd", 7.6) + hoof(p)).join("")}
+      <path d="M70 18L68 7L77 14Z" fill="#fff" stroke="#bfa9e0" stroke-width="1.3" stroke-linejoin="round"/>
+      <path d="M77 15L92 0L84 18Z" fill="#ffc629" stroke="#c98a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M81 11L85 14M85 7L88 10" stroke="#c98a00" stroke-width="1.2"/>
+      ${hair("M71 13C60 17 62 30 53 38", 4)}
+      <circle cx="80" cy="25" r="2.7" fill="#2b1d5c"/><circle cx="81" cy="24" r=".9" fill="#fff"/><circle cx="78" cy="31" r="2.6" fill="#ffb3cf"/><path d="M89 34L93 33" stroke="#8d74b8" stroke-width="1.4" stroke-linecap="round"/>`;
+  },
+  tengu: f => `<defs><radialGradient id="a" cx=".4" cy=".3"><stop stop-color="#ff5a45"/><stop offset="1" stop-color="#cf1f1a"/></radialGradient></defs>
+      <path d="${f ? "M44 50C30 24 12 18 2 26C8 30 6 36 10 38C6 42 12 48 16 46C16 54 26 56 30 54C32 60 40 60 44 58Z" : "M44 50C26 36 8 38 1 50C8 51 9 57 13 57C12 63 19 66 22 63C25 69 33 67 35 63C39 66 44 62 45 59Z"}" fill="#2c2540" stroke="#151022" stroke-width="1.4" stroke-linejoin="round"/>
+      ${legs(f, "#3f2a70", "#5b3fa0", "#8a4b22", 10)}
+      <path d="M38 48C44 44 60 44 65 48L67 72C58 78 44 78 35 72Z" fill="#fff6e2" stroke="#b9a988" stroke-width="1.3"/>
+      <path d="M44 46L53 58L62 46" fill="none" stroke="#5b3fa0" stroke-width="3.4"/><path d="M36 66Q51 71 67 66L67.5 72Q51 78 35 72Z" fill="#5b3fa0"/>
+      <circle cx="48" cy="58" r="3" fill="#f2b632"/><circle cx="59" cy="58" r="3" fill="#f2b632"/>
+      <path d="M34 22C28 34 32 46 42 46L40 20Z" fill="#f4f4f4"/>
+      <circle cx="54" cy="28" r="18" fill="url(#a)"/>
+      <path d="M44 40C50 50 62 50 68 40C62 44 52 44 44 40Z" fill="#f4f4f4"/>
+      ${eye(55, 25)}${eye(66, 24, 3)}<path d="M48 19L59 22M71 18L63 21" stroke="#f4f4f4" stroke-width="3.6" stroke-linecap="round"/>
+      <path d="M62 30L92 26" stroke="#e0332a" stroke-width="8.5" stroke-linecap="round"/><path d="M66 27.6L91 24.4" stroke="#ff8a75" stroke-width="2" stroke-linecap="round"/>
+      <path d="M46 11L50 3H58L62 10L54 13Z" fill="#1b1030"/><path d="M38 19Q53 7 70 15" fill="none" stroke="#1b1030" stroke-width="2"/>
+      <path d="M78 62L84 50" stroke="#7a4a20" stroke-width="3" stroke-linecap="round"/>
+      <path d="M84 52C74 50 74 42 79 42C76 36 82 33 85 37C87 31 94 33 93 39C99 38 100 45 95 47C97 52 90 54 84 52Z" fill="#3fae5a" stroke="#1f7a3a" stroke-width="1.3"/>
+      ${limb("62,53 70,63 78,61", "#fff6e2", 7.5)}<circle cx="79" cy="61" r="4" fill="#e0332a"/>`,
+  oni: f => `<defs><radialGradient id="a" cx=".4" cy=".3"><stop stop-color="#7cc4ff"/><stop offset="1" stop-color="#2f7fd0"/></radialGradient></defs>
+      <g transform="rotate(${f ? -6 : 0} 30 60)"><path d="M33 66L26 50" stroke="#5a5f6e" stroke-width="5" stroke-linecap="round"/><path d="M29 52L20 53L5 22C4 14 14 9 20 15Z" fill="#6d7385" stroke="#3b4050" stroke-width="1.6" stroke-linejoin="round"/>
+      ${[[12, 20], [17, 27], [12, 31], [20, 36], [17, 42], [24, 46]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2" fill="#e6e9f2"/>`).join("")}</g>
+      ${legs(f, "#2f74bd", "#4c9be6", "#2b66a8", 10)}
+      ${limb("41,54 31,64 31,60", "#2f74bd", 8)}
+      <path d="M37 50C44 45 60 45 66 50C70 60 69 70 66 74H37C33 68 33 58 37 50Z" fill="url(#a)"/>
+      <path d="M35 65Q51 70 69 65L70 77L60 74L52 80L44 74L34 77Z" fill="#ffc629" stroke="#b98700" stroke-width="1.2" stroke-linejoin="round"/><path d="M41 67L43 73M50 69L52 76M59 68L60 73M66 66L67 72" stroke="#2b1d1d" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="54" cy="31" r="18.5" fill="url(#a)"/>
+      ${[[37, 25], [40, 17], [47, 12], [55, 10.5], [63, 13], [69, 19]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="#e8642a"/>`).join("")}
+      <path d="M43 13L41 0L51 9ZM61 9L70 0L69 14Z" fill="#fff0a8" stroke="#c79a1e" stroke-width="1.3" stroke-linejoin="round"/>
+      ${eye(54, 29, 3.8)}${eye(66, 28, 3.4)}<path d="M47 22L58 26M72 21L64 25" stroke="#17305a" stroke-width="3" stroke-linecap="round"/><ellipse cx="62" cy="34" rx="3.4" ry="2.4" fill="#2a6cb5"/>
+      <path d="M49 39Q60 46 70 37Q68 46 59 46Q52 46 49 39Z" fill="#7a1420"/><path d="M52 41L54.5 36.5L57 42.6ZM64 42L66.5 35.5L68 40Z" fill="#fff"/>
+      ${limb(f ? "62,54 69,65 78,60" : "62,54 73,62 82,53", "#4c9be6", 8.5)}<circle cx="${f ? 79 : 83}" cy="${f ? 59 : 52}" r="5" fill="#4c9be6"/>`,
+  uchujin: f => `<defs><radialGradient id="a" cx=".4" cy=".25"><stop stop-color="#c9ff9e"/><stop offset="1" stop-color="#58bb4c"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#eef2fb"/><stop offset="1" stop-color="#a9b4cf"/></linearGradient></defs>
+      ${limb(f ? "42,57 32,66 37,73" : "42,57 30,62 22,55", "#93a0bf", 6)}<circle cx="${f ? 38 : 21}" cy="${f ? 75 : 54}" r="3.8" fill="#58bb4c"/>
+      ${legs(f, "#93a0bf", "#c6cfe3", "#e8321a", 7)}
+      <path d="M41 54C46 50 57 50 61 54L60 74C54 78 46 78 41 74Z" fill="url(#b)" stroke="#7d8aab" stroke-width="1.2"/>
+      <path d="M41 66H61" stroke="#e8321a" stroke-width="3.4"/><circle cx="51" cy="66" r="3" fill="#ffc629"/><circle cx="54" cy="59" r="2" fill="#5aa7ff"/>
+      <path d="M44 14L38 3M61 13L68 2" stroke="#58bb4c" stroke-width="2.4" stroke-linecap="round"/><circle cx="38" cy="4" r="3.4" fill="#ffc629"/><circle cx="68" cy="4" r="3.4" fill="#ffc629"/>
+      <path d="M28 28C28 14 40 8 53 8C67 8 78 15 78 28C78 42 63 54 54 54C44 54 28 42 28 28Z" fill="url(#a)" stroke="#3c8f36" stroke-width="1.3"/>
+      <ellipse cx="48" cy="31" rx="6.4" ry="9.4" fill="#170d38" transform="rotate(-26 48 31)"/><ellipse cx="69" cy="30" rx="5.6" ry="9" fill="#170d38" transform="rotate(24 69 30)"/>
+      <circle cx="46" cy="26.5" r="2.2" fill="#fff"/><circle cx="69.5" cy="25.5" r="2" fill="#fff"/><path d="M55 46Q60 49 65 45" fill="none" stroke="#2c6b28" stroke-width="2" stroke-linecap="round"/>
+      ${limb(f ? "59,57 67,66 75,60" : "59,57 69,65 66,74", "#c6cfe3", 6)}<circle cx="${f ? 77 : 66}" cy="${f ? 59 : 76}" r="3.8" fill="#8fe07c"/>`
+};
+// ほかの絵文字と同じ左向きで書き出す（表示するときに全員まとめて右へ向ける）
+const artUrl = (id, f) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="-6 -7 107 107"><g transform="translate(95 0) scale(-1 1)">${ART[id](f)}</g></svg>`);
+const artImg = {}; // 最初に1度だけ画像にして、レース中は使い回す（毎回描くより軽い）
+Object.keys(ART).forEach(id => { artImg[id] = []; [0, 1].forEach(f => {
+  const m = new Image();
+  m.onload = () => { const c = document.createElement("canvas"); c.width = c.height = 320; c.getContext("2d").drawImage(m, 0, 0, 320, 320); artImg[id][f] = c; };
+  m.src = artUrl(id, f);
+}); });
+const face = id => ART[id] ? `<img class="art" alt="" src="${artUrl(id, 0)}">` : CH[id].e;
 const COLORS = ["#ff8fb1", "#4fc27a", "#ffb3a0", "#c98a4b", "#f2d16b", "#ff9f43", "#8fb7e8", "#e9e2cf", "#ff5d4a", "#ffc629"];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = s => document.querySelector(s);
@@ -647,8 +719,10 @@ function drawTrack() {
       else if (e.k === "attack") big = 1 + hump * .45;
     }
     g.fillStyle = `rgba(50,15,5,${dy < -S * .3 ? .2 : .35})`; g.beginPath(); g.ellipse(x, y + S * .45, S * (dy < -S * .3 ? .3 : .42), S * .1, 0, 0, 7); g.fill();
-    const c = sprite(c0.e, S), w = S * 1.4 * big;
-    g.save(); g.globalAlpha = see; g.translate(x, y + dy); g.rotate(rot); g.scale(-1, 1); g.drawImage(c, -w / 2, -w / 2, w, w); g.restore();
+    // 走っている間は、足の形を入れかえる
+    const own = artImg[C.chars[p]], pose = own && own[run && !still && Math.sin(V.t * c0.gait + p * 2) < 0 ? 1 : 0];
+    const c = pose || sprite(c0.e, S), w = S * (c === pose ? 1.3 : 1.4) * big;
+    g.save(); g.globalAlpha = see; g.translate(x, y + dy); g.rotate(rot); g.scale(-1, 1); g.drawImage(c, -w / 2, -w / 2 - (c === pose ? S * .14 : 0), w, w); g.restore();
     if (e && e.k === "guard") { g.strokeStyle = `rgba(143,240,255,${1 - u})`; g.lineWidth = 5; g.beginPath(); g.arc(x, y + dy, S * (.6 + u * .25), 0, 7); g.stroke(); }
     if (e && e.k === "nap") { g.fillStyle = "#fff"; g.font = "800 17px sans-serif"; g.textAlign = "center"; g.fillText("Z", x + 18, y - 12 - ((V.t * 20) % 14)); }
     if (e && e.i) { const k = sprite(e.i, 20); g.drawImage(k, x + S * .32, y - S * .5, 28, 28); }
@@ -765,7 +839,7 @@ async function twist(id, order, payers) {
   const s = over.querySelector(".slot");
   fx.drum(2);
   for (let j = 0, w = 60; j < 18 && safe.length > 1; j++, w += j > 10 ? 40 : 2) { s.textContent = nameOf(safe[j % safe.length]); await sleep(w); guard(id); }
-  s.textContent = charOf(res.target).e + " " + nameOf(res.target); pop(s);
+  s.innerHTML = `<span style="display:inline-block;transform:scaleX(-1)">${face(C.chars[res.target])}</span> ${esc(nameOf(res.target))}`; pop(s);
   fx.crash(); shake(12);
   say(card === "swap" ? `${nameOf(last)}は助かった！ ${nameOf(res.target)}がおごり！` : `${nameOf(res.target)}も、おごり仲間に！`);
   await sleep(2200);
@@ -784,7 +858,7 @@ async function finale(id, order, payers) {
   say(`${payers.map(nameOf).join("、")}、ごちそうさまです！`);
   put(`<div class="panel ${payers.length > 4 ? "many" : ""}" id="result"><h2>ごちそうさまです！</h2>
     ${total ? `<p>合計 ${yen(total)}を ${payers.length}人で</p>` : ""}
-    <div class="payers">${payers.map((p, i) => `<div class="payer"><i>${charOf(p).e}</i><b>${esc(nameOf(p))}</b><em>${pay ? yen(pay[i]) : ""}</em></div>`).join("")}</div>
+    <div class="payers">${payers.map((p, i) => `<div class="payer"><i>${face(C.chars[p])}</i><b>${esc(nameOf(p))}</b><em>${pay ? yen(pay[i]) : ""}</em></div>`).join("")}</div>
     <p class="rank">着順：${order.map((p, i) => `${i + 1}着 ${esc(nameOf(p))}`).join("、")}</p>
     <div class="ends"><button type="button" id="again">もう一度走る</button><button type="button" id="back">設定に戻る</button></div></div>`);
   $("#again").onclick = () => { unlock(); play(); };
@@ -813,13 +887,13 @@ function setup(focus) {
   $("#setup").innerHTML = `
     <h1>おごりレース</h1>
     <p class="intro">動物や伝説の生き物が走って、遅かった人がおごり。</p>
-    <div class="parade" aria-hidden="true">${range(n).map(i => `<span>${charOf(i).e}</span>`).join("")}</div>
+    <div class="parade" aria-hidden="true">${range(n).map(i => `<span>${face(C.chars[i])}</span>`).join("")}</div>
     <form id="f" novalidate>
       <fieldset>
         <div class="count"><span class="label">参加人数</span><div class="step">
           <button type="button" id="less" aria-label="1人減らす" ${n <= MIN ? "disabled" : ""}>−</button><output>${n}人</output>
           <button type="button" id="more" aria-label="1人増やす" ${n >= MAX ? "disabled" : ""}>＋</button></div></div>
-        <div class="names">${C.names.map((v, i) => `<div><button class="face" type="button" data-i="${i}" aria-label="${i + 1}人目のキャラクターを変える（いまは${charOf(i).n}）"><span aria-hidden="true">${charOf(i).e}</span></button><input type="text" name="n${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}人目の名前" placeholder="${charOf(i).n}" value="${esc(v)}"></div>`).join("")}</div>
+        <div class="names">${C.names.map((v, i) => `<div><button class="face" type="button" data-i="${i}" aria-label="${i + 1}人目のキャラクターを変える（いまは${charOf(i).n}）"><span aria-hidden="true">${face(C.chars[i])}</span></button><input type="text" name="n${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}人目の名前" placeholder="${charOf(i).n}" value="${esc(v)}"></div>`).join("")}</div>
         <div class="under"><p class="small">絵を押すと、キャラクターを変えられます。<br>どれを選んでも、おごりになる確率は同じです。</p>
           <button class="plain" type="button" id="mix">全員おまかせで選ぶ</button></div>
       </fieldset>
@@ -874,7 +948,7 @@ const picker = $("#picker");
 function openPicker(i) {
   const list = magic => Object.entries(CH).filter(([, c]) => !!c.magic === magic).map(([id, c]) => {
     const at = C.chars.indexOf(id);
-    return `<button type="button" data-id="${id}" aria-pressed="${at === i}"><i aria-hidden="true">${c.e}</i><b>${c.n}</b><small>${c.t}</small>${at >= 0 && at !== i ? `<em>${C.names[at] ? esc(C.names[at]) : at + 1 + "人目"}と入れ替え</em>` : ""}</button>`;
+    return `<button type="button" data-id="${id}" aria-pressed="${at === i}"><i aria-hidden="true">${face(id)}</i><b>${c.n}</b><small>${c.t}</small>${at >= 0 && at !== i ? `<em>${C.names[at] ? esc(C.names[at]) : at + 1 + "人目"}と入れ替え</em>` : ""}</button>`;
   }).join("");
   picker.innerHTML = `<div class="pickhead"><h2 id="picktitle">${C.names[i] ? esc(C.names[i]) : i + 1 + "人目"}のキャラクター</h2><button type="button" id="closepick">閉じる</button></div>
     <div class="pickbody"><p class="small">変わるのは走り方だけです。おごりになる確率は、どれも同じです。</p>

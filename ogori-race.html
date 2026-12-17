@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>おごりレース</title>
-<meta name="claude:search" content="動物のレースで、おごる人を決めるパーティーゲーム。2〜10人の名前を入れて走らせ、遅かった人がおごり。おごる人数の指定やおまかせ、金額の計算、一発逆転カード付き。">
+<meta name="claude:search" content="動物や伝説の生き物のレースで、おごる人を決めるパーティーゲーム。32種類のキャラクターは走り方が違い、確率は全員同じ。2〜10人の名前を入れて走らせ、遅かった人がおごり。おごる人数の指定やおまかせ、金額の計算、一発逆転カード付き。">
 <style>
 :root {
   --sun: #ffc629;
@@ -46,8 +46,10 @@ legend, .label { padding: 0; font-size: 19px; font-weight: 800; }
 .step button:disabled { background: #b59a55; cursor: default; }
 .step output { font: 800 26px/1 var(--pop); min-width: 2.6em; text-align: center; }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-.names label { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 4px; }
-.names span { font-size: 27px; line-height: 1; transform: scaleX(-1); text-align: center; }
+.names > div { display: grid; grid-template-columns: 50px 1fr; align-items: center; gap: 6px; }
+.face { width: 50px; height: 46px; border: 0; border-radius: 6px; background: var(--indigo); padding: 0; font-size: 28px; line-height: 1; }
+.face span { display: block; transform: scaleX(-1); }
+.under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 16px; margin-top: 6px; }
 input[type=text] { width: 100%; height: 46px; border: 0; border-radius: 6px; padding: 0 10px; background: var(--chalk); font-size: 16px; }
 input[type=text]::placeholder { color: #7b7096; font-weight: 400; }
 input[aria-invalid=true] { box-shadow: 0 0 0 4px var(--red); }
@@ -65,6 +67,24 @@ input[aria-invalid=true] { box-shadow: 0 0 0 4px var(--red); }
 .go:active { transform: translateY(5px); box-shadow: 0 1px 0 #94190a; }
 .plain { background: none; border: 0; padding: 12px 0; text-decoration: underline; text-underline-offset: 5px; }
 .soundrow { margin-top: 18px; }
+
+/* ---- キャラクター選び ---- */
+#picker { width: min(100vw, 760px); max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0 auto; padding: 0; border: 0; background: var(--chalk); color: var(--indigo); overscroll-behavior: contain; }
+#picker::backdrop { background: rgba(23, 13, 56, .8); }
+.pickhead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--indigo); color: #fff; }
+.pickhead h2 { font-size: clamp(19px, 5.2vw, 26px); line-height: 1.35; overflow-wrap: anywhere; }
+.pickhead button { flex: none; min-height: 44px; border: 0; border-radius: 999px; padding: 8px 18px; background: var(--sun); color: var(--indigo); }
+.pickbody { padding: 14px 12px 32px; }
+.pickbody h3 { margin: 20px 4px 8px; font-size: 19px; line-height: 1.3; }
+.pickbody > p { margin: 0 4px; }
+.cast { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cast button { display: grid; grid-template-columns: 42px 1fr; gap: 2px 8px; align-content: start; text-align: left; border: 0; border-radius: 8px; padding: 10px; background: #ffe7a3; }
+.cast i { grid-row: 1 / 4; font-style: normal; font-size: 36px; line-height: 1.15; transform: scaleX(-1); text-align: center; }
+.cast b { font-size: 17px; line-height: 1.3; }
+.cast small { font-size: 13px; font-weight: 400; line-height: 1.45; }
+.cast em { font-style: normal; font-size: 13px; color: #a31200; line-height: 1.4; }
+.cast [aria-pressed=true] { background: var(--indigo); color: #fff; }
+@media (min-width: 620px) { .cast { grid-template-columns: repeat(3, 1fr); } }
 
 /* ---- レースの画面 ---- */
 #stage { position: fixed; inset: 0; background: var(--deep); color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; }
@@ -102,6 +122,7 @@ input[aria-invalid=true] { box-shadow: 0 0 0 4px var(--red); }
 </head>
 <body>
 <main id="setup"></main>
+<dialog id="picker" aria-labelledby="picktitle"></dialog>
 <section id="stage" hidden aria-label="レース">
   <canvas id="cv" aria-hidden="true"></canvas>
   <div class="bar"><button id="quit" type="button">やめる</button><button id="mute" type="button">音を消す</button></div>
@@ -112,7 +133,45 @@ input[aria-invalid=true] { box-shadow: 0 0 0 4px var(--red); }
 <script>
 "use strict";
 const MIN = 2, MAX = 10, KEY = "ogori-race-v1";
-const ANIMALS = [["🐇", "うさぎ"], ["🐢", "かめ"], ["🐖", "ぶた"], ["🐎", "うま"], ["🐕", "いぬ"], ["🐈", "ねこ"], ["🐘", "ぞう"], ["🐏", "ひつじ"], ["🐓", "にわとり"], ["🐅", "とら"]];
+/* キャラクターの一覧。ここにある数字は「走り方の見せ方」だけに使い、着順や確率には一切使わない
+   pace : 正なら前半が得意、負なら後半が得意    wob : 速さのむら    gait : 足の回転の速さ
+   guard: 妨害や転倒をかわす割合（0〜1）        air : 宙に浮いている
+   up   : 得意技   down : 弱点   （k=種類 v=速さ d=秒数 w=大きく出る文字 s=実況 q=かわされたときの技の呼び名 i=頭の上の絵） */
+const CH = {
+  usagi: { e: "🐇", n: "うさぎ", t: "飛び出しは速い。でも油断して昼寝する", pace: .5, guard: .1, gait: 17, up: { k: "jump", v: 2.2, d: 1, w: "ぴょーん！", s: "{}、大ジャンプ！" }, down: { k: "nap", d: 1.9, w: "ぐぅ…", s: "{}、油断してお昼寝！" } },
+  kame: { e: "🐢", n: "かめ", t: "足は遅いが、妨害がほとんど効かない", pace: -.45, wob: .25, guard: .95, gait: 6 },
+  cheetah: { e: "🐆", n: "チーター", t: "走り出すと抜群に速い。でもすぐ息が切れる", pace: .25, guard: .15, gait: 22, up: { k: "dash", v: 3.5, d: 1.1, w: "ビュン！", s: "{}、目にも止まらぬ速さ！" }, down: { k: "rest", d: 1.9, w: "ゼェゼェ", s: "{}、息切れで動けない！", i: "💦" } },
+  tora: { e: "🐅", n: "とら", t: "ほえて、相手をすくませる", pace: .1, guard: .4, gait: 14, up: { k: "attack", w: "ガオーッ！", s: "{}がほえた！ {t}、足がすくむ！", p: "💢", q: "ほえ声", hw: "ひぃっ！" } },
+  uma: { e: "🐎", n: "うま", t: "前半はがまん。後半に一気に伸びる", pace: -.5, guard: .2, gait: 16, up: { k: "dash", v: 2.4, d: 1.4, late: 1, w: "ヒヒーン！", s: "{}、後ろから猛然と追い上げる！" } },
+  inu: { e: "🐕", n: "いぬ", t: "まじめに走る。でも匂いには弱い", pace: 0, guard: .3, gait: 15, up: { k: "dash", v: 2, d: 1, w: "ワン！", s: "{}、うれしそうに加速！" }, down: { k: "rest", d: 1.2, w: "クンクン", s: "{}、何かの匂いが気になる！", i: "🦴" } },
+  neko: { e: "🐈", n: "ねこ", t: "気まぐれ。速さがころころ変わる", pace: 0, wob: 2.1, guard: .45, gait: 14, up: { k: "dash", v: 2.6, d: .8, w: "ニャッ！", s: "{}、急にやる気を出した！" }, down: { k: "rest", d: 1.4, w: "ペロペロ", s: "{}、のんびり毛づくろい！", i: "💤" } },
+  buta: { e: "🐖", n: "ぶた", t: "食べものを見ると立ち止まる", pace: .1, guard: .25, gait: 14, up: { k: "dash", v: 2.2, d: 1.1, w: "ブヒーッ！", s: "{}、鼻息あらく加速！" }, down: { k: "rest", d: 1.5, w: "もぐもぐ", s: "{}、レース中に食事！", i: "🍎" } },
+  zou: { e: "🐘", n: "ぞう", t: "出足は遅いが頑丈。足踏みで揺らす", pace: -.3, wob: .5, guard: .8, gait: 8, up: { k: "attack", w: "ドシーン！", s: "{}の足踏みで地面が揺れる！ {t}がよろけた！", p: "💥", q: "足踏み", hw: "グラッ！" } },
+  sai: { e: "🦏", n: "さい", t: "突進したら止まらない。打たれ強い", pace: .1, guard: .75, gait: 13, up: { k: "dash", v: 2.7, d: 1.3, w: "ドドドッ！", s: "{}、一直線に突進！" } },
+  saru: { e: "🐒", n: "さる", t: "バナナを投げて、じゃまをする", pace: 0, guard: .5, gait: 16, up: { k: "attack", w: "ウキキ！", s: "{}がバナナを投げた！ {t}が滑った！", p: "🍌", q: "バナナ", hw: "ツルッ！" } },
+  kangaroo: { e: "🦘", n: "カンガルー", t: "大ジャンプを何度もくり返す", pace: 0, guard: .35, gait: 11, up: { k: "jump", v: 2.1, d: .9, times: 3, w: "ビヨーン！", s: "{}、またまた大ジャンプ！" } },
+  kirin: { e: "🦒", n: "きりん", t: "大またで進む。高い葉っぱに弱い", pace: -.1, wob: .5, guard: .4, gait: 8, up: { k: "dash", v: 1.9, d: 1.4, w: "ぐいーん！", s: "{}、大またでぐいぐい進む！" }, down: { k: "rest", d: 1.3, w: "むしゃむしゃ", s: "{}、葉っぱに夢中！", i: "🍃" } },
+  niwatori: { e: "🐓", n: "にわとり", t: "大あわて。よく転ぶがよく飛ぶ", pace: .15, wob: 1.8, guard: 0, clumsy: 1, gait: 24, up: { k: "fly", v: 2.3, d: 1.1, w: "バサバサ！", s: "{}、なんと飛んだ！" } },
+  hitsuji: { e: "🐏", n: "ひつじ", t: "毛がクッション。でも眠くなる", pace: 0, guard: .65, gait: 12, up: { k: "dash", v: 2.1, d: 1, w: "メェーッ！", s: "{}、頭から突っこむ！" }, down: { k: "nap", d: 1.5, w: "すやすや", s: "{}、自分を数えて眠った！" } },
+  wani: { e: "🐊", n: "わに", t: "静かに近づいて、かみつく", pace: -.2, wob: .5, guard: .6, gait: 9, up: { k: "attack", w: "ガブッ！", s: "{}が {t}にかみついた！", p: "🦷", q: "かみつき", hw: "イタタ！" } },
+  washi: { e: "🦅", n: "わし", t: "空を飛ぶので、地面のわなに強い", pace: .05, guard: .6, gait: 6, air: 1, up: { k: "fly", v: 2.6, d: 1, w: "バサーッ！", s: "{}、空から急降下！" } },
+  penguin: { e: "🐧", n: "ペンギン", t: "腹ですべると速い。歩くと転ぶ", pace: -.05, guard: .05, clumsy: .8, gait: 13, up: { k: "slide", v: 2.9, d: 1.2, w: "ツツーッ！", s: "{}、おなかで滑っていく！" } },
+  harinezumi: { e: "🦔", n: "はりねずみ", t: "丸まって転がる。針で身を守る", pace: 0, guard: .75, gait: 18, up: { k: "roll", v: 2.5, d: 1.3, w: "コロコロ！", s: "{}、丸まって転がる！" } },
+  risu: { e: "🐿️", n: "りす", t: "すばしっこいが、どんぐりを隠す", pace: .2, wob: 1.5, guard: .5, gait: 23, up: { k: "dash", v: 2.4, d: .8, times: 2, w: "チョロッ！", s: "{}、すばしっこくすり抜ける！" }, down: { k: "rest", d: 1.4, w: "ホリホリ", s: "{}、どんぐりを埋めている！", i: "🌰" } },
+  katatsumuri: { e: "🐌", n: "かたつむり", t: "とにかく遅い。一度だけ奇跡が起きる", pace: -.55, wob: .2, guard: .7, gait: 3, up: { k: "dash", v: 5, d: .9, late: 1, w: "シュゴーッ！", s: "なんと {}、殻からロケット噴射！" } },
+  namakemono: { e: "🦥", n: "なまけもの", t: "ほとんど寝ている。起きると本気", pace: -.15, wob: .4, guard: .55, gait: 5, up: { k: "dash", v: 4.2, d: 1.2, late: 1, w: "本気！", s: "{}がついに本気を出した！" }, down: { k: "nap", d: 2.6, w: "ぐぅぐぅ", s: "{}、ぐっすり熟睡！" } },
+  gorilla: { e: "🦍", n: "ゴリラ", t: "胸をたたいて、まわりをひるませる", pace: 0, guard: .7, gait: 11, up: { k: "attack", w: "ドコドコ！", s: "{}の迫力に {t}がひるんだ！", p: "👊", q: "ドラミング", hw: "ビクッ！" } },
+  tyranno: { e: "🦖", n: "ティラノ", t: "一歩が大きい恐竜。2人同時に驚かす", pace: -.1, guard: .6, gait: 9, up: { k: "attack", many: 2, w: "ギャオー！", s: "{}の雄たけび！ {t}が飛び上がる！", p: "💥", q: "雄たけび", hw: "ひゃあ！" } },
+  dragon: { e: "🐉", n: "ドラゴン", t: "空を飛び、炎で相手を止める", magic: 1, pace: 0, guard: .6, gait: 5, air: 1, up: { k: "attack", w: "ゴォーッ！", s: "{}が火をふいた！ {t}、アチチ！", p: "🔥", q: "炎", hw: "アチチ！", c: ["#fff3b0", "#ffc629", "#e8321a"] } },
+  unicorn: { e: "🦄", n: "ユニコーン", t: "虹をかけて走る。魔法で身を守る", magic: 1, pace: 0, guard: .7, gait: 13, up: { k: "dash", v: 2.4, d: 1.5, w: "キラリーン！", s: "{}、虹の上をかけぬける！", c: ["#ff5d7a", "#ffc629", "#4fc27a", "#5aa7ff", "#b07aff"] } },
+  tengu: { e: "👺", n: "てんぐ", t: "うちわの風で、2人まとめて飛ばす", magic: 1, pace: .1, guard: .5, gait: 8, air: 1, up: { k: "attack", many: 2, w: "突風！", s: "{}のうちわで、{t}が吹き飛ぶ！", p: "🍃", q: "うちわの風", hw: "うわーっ！" } },
+  oni: { e: "👹", n: "おに", t: "金棒をふり回す。豆にはめっぽう弱い", magic: 1, pace: .15, guard: .5, gait: 10, up: { k: "attack", w: "金棒！", s: "{}の金棒が {t}に直撃！", p: "🔨", q: "金棒", hw: "ゴツン！" }, down: { k: "rest", d: 1.3, w: "豆はイヤ！", s: "{}、豆をまかれて立ち止まる！", i: "🫘" } },
+  obake: { e: "👻", n: "おばけ", t: "妨害をすり抜ける。ときどき消える", magic: 1, pace: -.1, guard: .9, gait: 4, air: 1, up: { k: "warp", v: 8, d: .35, times: 2, w: "スゥーッ", s: "{}が消えた！ …いつのまにか前に！" } },
+  yousei: { e: "🧚", n: "ようせい", t: "ひらひら飛ぶ。花を見ると寄り道", magic: 1, pace: 0, wob: 1.5, guard: .55, gait: 5, air: 1, up: { k: "fly", v: 2.4, d: 1.1, w: "キラキラ！", s: "{}、魔法の粉で加速！", c: ["#fff", "#ffc629", "#ffb3d1"] }, down: { k: "rest", d: 1.2, w: "お花！", s: "{}、お花に寄り道！", i: "🌸" } },
+  majin: { e: "🧞", n: "まじん", t: "瞬間移動する。でもランプに戻りがち", magic: 1, pace: 0, guard: .5, gait: 4, air: 1, up: { k: "warp", v: 10, d: .35, w: "パッ！", s: "{}、瞬間移動！" }, down: { k: "rest", d: 1.5, w: "ランプへ…", s: "{}、ランプに吸いこまれた！", i: "🪔" } },
+  uchujin: { e: "👽", n: "うちゅうじん", t: "円盤を呼んで、相手を連れ去る", magic: 1, pace: .05, guard: .45, gait: 7, up: { k: "attack", w: "ワレワレハ", s: "{}が円盤を呼んだ！ {t}が連れ去られる！", p: "🛸", q: "円盤", hw: "ビビビ！" } }
+};
+const FIRST = ["usagi", "kame", "cheetah", "dragon", "tora", "uma", "unicorn", "zou", "neko", "obake"];
 const COLORS = ["#ff8fb1", "#4fc27a", "#ffb3a0", "#c98a4b", "#f2d16b", "#ff9f43", "#8fb7e8", "#e9e2cf", "#ff5d4a", "#ffc629"];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = s => document.querySelector(s);
@@ -148,18 +207,29 @@ function split(total, count) {
 }
 
 /* ================= 保存 ================= */
-const fresh = () => ({ names: Array(4).fill(""), pick: 0, total: "", twist: true });
+const fresh = () => ({ names: Array(4).fill(""), chars: FIRST.slice(0, 4), pick: 0, total: "", twist: true });
 function load() {
   try {
     const c = JSON.parse(localStorage.getItem(KEY));
     if (c && Array.isArray(c.names) && c.names.length >= MIN && c.names.length <= MAX)
-      return { names: c.names.map(String), pick: clamp(c.pick | 0, 0, c.names.length - 1), total: String(c.total || ""), twist: !!c.twist };
+      return { names: c.names.map(String), chars: Array.isArray(c.chars) ? c.chars : [], pick: clamp(c.pick | 0, 0, c.names.length - 1), total: String(c.total || ""), twist: !!c.twist };
   } catch (e) { /* 保存がなければ新しく始める */ }
   return fresh();
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(C)); } catch (e) { /* 保存できなくても遊べる */ } };
 let C = load(), spare = [];
-const nameOf = i => C.names[i] || ANIMALS[i][1];
+// 1人に1種類ずつ、重ならないようにそろえる（以前の保存データにも対応）
+function fixChars() {
+  const used = new Set();
+  C.chars = C.names.map((_, i) => {
+    let c = (C.chars || [])[i];
+    if (!Object.hasOwn(CH, c) || used.has(c)) c = [...FIRST, ...Object.keys(CH)].find(k => !used.has(k) && !(C.chars || []).includes(k));
+    used.add(c);
+    return c;
+  });
+}
+const charOf = i => CH[C.chars[i]];
+const nameOf = i => C.names[i] || charOf(i).n;
 
 /* ================= 音 ================= */
 const snd = { ctx: null, out: null, on: true, silent: null, music: null };
@@ -239,10 +309,17 @@ const fx = {
   rocket: () => { hiss(0, .9, .5, 700); tone(160, 0, .8, .25, "sawtooth", 900); },
   fall: () => { tone(700, 0, .35, .25, "square", 90); hiss(.3, .25, .5, 200, "lowpass"); },
   nap: () => { tone(300, 0, .5, .2, "sine", 180); tone(300, .6, .5, .15, "sine", 160); },
+  jump: () => tone(260, 0, .32, .28, "square", 980),
+  fly: () => { for (let i = 0; i < 5; i++) hiss(i * .12, .1, .35, 900 + i * 200); tone(400, 0, .6, .12, "triangle", 900); },
+  warp: () => { tone(1500, 0, .18, .2, "sine", 200); tone(200, .2, .25, .22, "sine", 1800); },
+  roll: () => { for (let i = 0; i < 8; i++) tone(220 + i * 45, i * .07, .07, .2, "triangle"); },
+  roar: () => { tone(150, 0, .7, .4, "sawtooth", 60); hiss(0, .7, .5, 350); },
+  guard: () => { tone(2100, 0, .35, .2, "triangle"); tone(3150, 0, .25, .12, "sine"); },
+  rest: () => { tone(420, 0, .16, .15, "sine", 320); tone(420, .25, .16, .15, "sine", 320); },
   thunder: () => { hiss(0, 1.5, .9, 300, "lowpass"); hiss(0, .15, .6, 4000); },
   goal: () => [784, 1046].forEach((f, i) => tone(f, i * .08, .25, .25, "square")),
   heart: () => { tone(70, 0, .18, .7, "sine", 45); tone(62, .22, .2, .6, "sine", 40); },
-  roll: s => { for (let t = 0; t < s; t += .05) hiss(t, .06, .12 + .25 * t / s, 420); },
+  drum: s => { for (let t = 0; t < s; t += .05) hiss(t, .06, .12 + .25 * t / s, 420); },
   crash: () => { hiss(0, 1.4, .5, 5200, "highpass"); tone(90, 0, .5, .6, "sine", 40); },
   fanfare: () => [[523, 0], [523, .14], [523, .28], [698, .42], [880, .7], [1046, .9]].forEach(([f, t], i) => { tone(f, t, i > 3 ? .6 : .13, .25, "square"); tone(f * .75, t, i > 3 ? .6 : .13, .15); }),
   sad: () => [392, 370, 349, 330].forEach((f, i) => tone(f, i * .34, i === 3 ? 1.1 : .3, .25, "sawtooth", i === 3 ? 300 : 0)),
@@ -274,31 +351,50 @@ function musicOff() { if (snd.music) clearInterval(snd.music.timer); snd.music =
 
 /* ================= レースの組み立て ================= */
 const DT = 1 / 30;
-function makeRace(order, pick) {
+function makeRace(order, pick, cast) {
   const n = order.length, border = pick ? n - pick : n - 1; // この順位の手前が「写真判定」になる
   const T = Array(n), ev = range(n).map(() => []);
+  // ゴールの時刻は、くじ引きで決まった着順だけで決める（キャラクターは見ない）
   let t = 13.5;
   order.forEach((p, r) => { if (r) t += r === border ? .13 : rnd(.28, .62); T[p] = t; });
-  const storm = { t: rnd(5.8, 7), hit: shuffle(range(n)).slice(0, Math.ceil(n / 3)) };
-  const pos = range(n).map(p => {
-    const free = (a, b) => ev[p].every(e => b < e.a - .5 || a > e.b + .5);
-    if (storm.hit.includes(p)) ev[p].push({ type: "fall", a: storm.t + .05, b: storm.t + 1.1, storm: true });
-    const want = 1 + int(2);
-    for (let i = 0, k = 0; k < want && i < 30; i++) {
-      const type = any(["rocket", "rocket", "fall", "nap"]), a = rnd(2, T[p] * .83 - 1.4), b = a + { rocket: 1.1, fall: 1, nap: 1.4 }[type];
-      if (free(a, b)) { ev[p].push({ type, a, b }); k++; }
+  // ここから下は、その時刻にちょうど着くまでの「走り方」をキャラクターごとに作る
+  const end = p => T[p] * .83;
+  const free = (p, a, b) => a > 1.6 && b < end(p) && ev[p].every(e => b < e.a - .4 || a > e.b + .4);
+  // 当たれば true、かわせば false を返す
+  const strike = (p, a, hit) => {
+    const ok = Math.random() >= cast[p].guard;
+    ev[p].push(ok ? { k: "hit", a, b: a + 1, v: .05, ...hit } : { k: "guard", a, b: a + .7, v: 1, w: "効かない！", s: "{}には効かない！" });
+    return ok;
+  };
+  const place = (p, d, lo, put) => { for (let i = 0; i < 40; i++) { const a = rnd(lo, end(p) - d - .05); if (free(p, a, a + d) && put(a) !== false) return; } };
+  const storm = { t: rnd(5.8, 7) };
+  shuffle(range(n)).slice(0, Math.ceil(n / 3)).forEach(p => strike(p, storm.t + .05, { w: "ビリビリ！" }));
+  shuffle(range(n)).forEach(p => {
+    const { up, down, guard, clumsy } = cast[p];
+    if (up) for (let i = 0; i < (up.times || 1); i++) {
+      if (up.k === "attack") place(p, .9, 2, a => {
+        const to = shuffle(range(n)).filter(q => q !== p && free(q, a + .4, a + 1.4)).slice(0, up.many || 1);
+        if (!to.length) return false;
+        const hurt = to.filter(q => strike(q, a + .4, { w: up.hw }));
+        ev[p].push({ ...up, v: 1.2, a, b: a + .9, to, told: hurt.length ? hurt : to, s: hurt.length ? up.s : `{}の${up.q}！ でも {t}には効かない！` });
+      });
+      else place(p, up.d, up.late ? T[p] * .52 : 1.7, a => { ev[p].push({ ...up, a, b: a + up.d }); });
     }
+    if (down) place(p, down.d, 2.5, a => { ev[p].push({ ...down, v: .05, a, b: a + down.d }); });
+    if (Math.random() < (clumsy || .6 * (1 - guard))) place(p, 1, 2, a => { ev[p].push({ k: "fall", v: .05, a, b: a + 1, w: "ドテッ！", s: any(["{}、つまずいて転んだ！", "あーっと {}、転倒！"]) }); });
+  });
+  const pos = range(n).map(p => {
     ev[p].sort((x, y) => x.a - y.a);
-    const ph = range(3).map(() => rnd(0, 7)), steps = Math.ceil(T[p] / DT), d = [0];
+    const { pace, wob = 1 } = cast[p], ph = range(3).map(() => rnd(0, 7)), steps = Math.ceil(T[p] / DT), d = [0];
     for (let i = 1; i <= steps; i++) {
       const s = i * DT, e = ev[p].find(q => s >= q.a && s <= q.b);
-      let v = 1 + .2 * Math.sin(s * .9 + ph[0]) + .14 * Math.sin(s * 1.7 + ph[1]) + .1 * Math.sin(s * 3.1 + ph[2]);
-      if (e) v = { rocket: 2.3, fall: .05, nap: .08 }[e.type];
-      d.push(d[i - 1] + v * Math.min(1, s / .8));
+      const sway = .16 * Math.sin(s * .9 + ph[0]) + .11 * Math.sin(s * 1.7 + ph[1]) + .08 * Math.sin(s * 3.1 + ph[2]);
+      const v = (1 + wob * sway) * (1 + pace * (1 - 2 * s / T[p]));
+      d.push(d[i - 1] + (e && e.v !== 1 ? e.v : Math.max(.15, v)) * Math.min(1, s / .8));
     }
     // ゴールの時刻 T ちょうどに 1 になるようにそろえる
-    const f = T[p] / DT, i = Math.floor(f), end = i < steps ? d[i] + (d[i + 1] - d[i]) * (f - i) : d[steps];
-    return d.map(x => x / end);
+    const f = T[p] / DT, i = Math.floor(f), goal = i < steps ? d[i] + (d[i + 1] - d[i]) * (f - i) : d[steps];
+    return d.map(x => x / goal);
   });
   return { order, T, ev, pos, storm, border, slow: [order[border - 1], order[border]] };
 }
@@ -333,7 +429,7 @@ function resize() {
 addEventListener("resize", () => { if (!$("#stage").hidden) resize(); });
 
 function newView(n) {
-  return { mode: "wait", n, R: null, t: 0, clock: 0, left: -.04, win: .2, ground: 0, rate: 1, zoom: 1, shake: 0, flash: 0, parts: [], words: [], place: {}, fired: new Set(), leader: -1, leadAt: 0, beat: 0, slowSaid: false, done: null, burst: 0, boom: 0 };
+  return { mode: "wait", n, R: null, t: 0, clock: 0, left: -.04, win: .2, ground: 0, rate: 1, zoom: 1, shake: 0, flash: 0, parts: [], words: [], place: {}, fired: new Set(), leader: -1, leadAt: 0, saidAt: -9, shots: [], beat: 0, slowSaid: false, done: null, burst: 0, boom: 0 };
 }
 const layout = () => {
   const top = Math.max(96, H * .2), bottom = H - $("#call").offsetHeight;
@@ -354,6 +450,8 @@ function firework() {
   fx.boom();
 }
 const say = t => { const c = $("#call"); if (c.textContent !== t) c.textContent = t; };
+// 人数が多いと実況が速すぎて読めないので、少し間をあける
+const tell = t => { if (V.clock - V.saidAt < 1) return; V.saidAt = V.clock; say(t); };
 const shake = v => { if (!calm) V.shake = Math.max(V.shake, v); };
 
 function update(dt) {
@@ -401,16 +499,22 @@ function updateRace(dt) {
   range(V.n).forEach(p => {
     const x = xAt(L, at[p]), y = laneY(L, p);
     R.ev[p].forEach((e, i) => {
-      const key = p + ":" + i, live = t >= e.a && t <= e.b;
+      const key = p + ":" + i, live = t >= e.a && t <= e.b, up = y - 14;
       if (t >= e.a && !V.fired.has(key)) {
         V.fired.add(key);
-        const who = nameOf(p);
-        if (e.type === "rocket") { fx.rocket(); shake(5); word("ドーン！", x, y - 14, "#ff8a1f"); say(any([`${who}、ロケット噴射！`, `${who}、ものすごい加速！`, `きたきた！ ${who}が一気に伸びる！`])); }
-        else if (e.type === "nap") { fx.nap(); word("ぐぅ…", x, y - 14, "#bfe3ff"); say(any([`${who}、まさかの昼寝！`, `${who}、レース中に寝ています！`])); }
-        else if (!e.storm) { fx.fall(); shake(4); word("ドテッ！", x, y - 14, "#fff"); say(any([`${who}、バナナで転んだ！`, `あーっと ${who}、転倒！`])); }
-        if (e.type === "fall") for (let j = 0; j < 14; j++) part({ x, y: y + L.size * .3, vx: rnd(-130, 60), vy: rnd(-130, -10), g: 260, r: rnd(3, 8), life: .7, color: "#e9b48e" });
+        const bad = e.k === "hit" || e.k === "fall";
+        ({ dash: fx.rocket, slide: fx.rocket, jump: fx.jump, fly: fx.fly, warp: fx.warp, roll: fx.roll, attack: fx.roar, guard: fx.guard, nap: fx.nap, rest: fx.rest, hit: fx.fall, fall: fx.fall })[e.k]();
+        if (e.k === "dash" || e.k === "attack") shake(6); else if (bad) shake(4);
+        word(e.w, x, up, bad ? "#fff" : e.k === "guard" ? "#8ff0ff" : e.k === "nap" || e.k === "rest" ? "#bfe3ff" : "#ff9d2e", [...e.w].length > 5 ? 27 : 34);
+        if (e.s) tell(e.s.replace("{}", () => nameOf(p)).replace("{t}", () => (e.told || []).map(nameOf).join("と")));
+        if (e.to) e.to.forEach(q => V.shots.push({ from: p, to: q, e: e.p, a: e.a + .08, b: e.a + .42 }));
+        if (bad) for (let j = 0; j < 14; j++) part({ x, y: y + L.size * .3, vx: rnd(-130, 60), vy: rnd(-130, -10), g: 260, r: rnd(3, 8), life: .7, color: "#e9b48e" });
+        if (e.k === "warp") for (let j = 0; j < 16; j++) part({ x, y, vx: rnd(-120, 120), vy: rnd(-120, 120), r: rnd(3, 7), life: .6, color: "#d9ccff", glow: true });
       }
-      if (live && e.type === "rocket" && !calm) for (let j = 0; j < 3; j++) part({ x: x - L.size * .5, y: y + rnd(-6, 8), vx: rnd(-320, -150), vy: rnd(-30, 30), r: rnd(4, 11), life: rnd(.2, .5), color: any(["#fff3b0", "#ffc629", "#ff7a1a", "#e8321a"]), glow: true });
+      if (live && !calm && ["dash", "slide", "fly", "attack", "roll"].includes(e.k)) {
+        const c = e.c || { dash: ["#fff3b0", "#ffc629", "#ff7a1a", "#e8321a"], slide: ["#fff", "#bfe9ff", "#8fd0ff"], fly: ["#fff", "#e8f4ff"], roll: ["#eec3a0", "#fff"], attack: ["#ffc629", "#ff7a1a"] }[e.k];
+        for (let j = 0; j < 3; j++) part({ x: x - L.size * .5, y: y + rnd(-9, 9), vx: rnd(-320, -150), vy: rnd(-30, 30), r: rnd(3, e.k === "dash" ? 11 : 7), life: rnd(.2, .6), color: any(c), glow: true });
+      }
     });
     if (!calm && t < R.T[p] && Math.random() < step * 9) part({ x: x - L.size * .35, y: y + L.size * .4, vx: rnd(-150, -60), vy: rnd(-40, -5), r: rnd(2, 5), life: .45, color: "#eec3a0" });
     if (t0 < R.T[p] && t >= R.T[p]) {
@@ -425,7 +529,7 @@ function updateRace(dt) {
     V.flash = calm ? .25 : .85; shake(16); fx.thunder();
     word("ピシャーン！", W / 2, L.top + 30, "#fff36b", Math.min(60, W * .13));
     V.bolt = { age: 0, pts: range(9).map(i => [W * .5 + rnd(-60, 60), i * (H * .5) / 8]) };
-    say("なんと雷！ びっくりして転ぶ動物が続出！");
+    V.saidAt = V.clock; say("なんと雷が落ちた！ しびれる参加者も！");
   }
   // 先頭が変わったら実況する
   const lead = at.indexOf(hi);
@@ -436,7 +540,9 @@ function updateRace(dt) {
 function draw() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (V.mode === "show") drawShow(); else drawTrack();
+  const names = V.mode === "run" && V.zoom <= 1.02 ? layout().label : 0; // 粒が名前に重ならないようにする
   V.parts.forEach(q => {
+    if (!q.shape && q.x < names) return;
     g.globalAlpha = Math.min(1, (q.life - q.age) / q.life * 1.6);
     g.fillStyle = q.color;
     if (q.shape) {
@@ -519,14 +625,41 @@ function drawTrack() {
   const now = range(V.n).sort((a, b) => at[b] - at[a] || 0);
   for (let p = 0; p < V.n; p++) {
     const y = laneY(L, p), x = xAt(L, at[p]), e = V.R.ev[p].find(q => V.t >= q.a && V.t <= q.b), run = V.mode === "run";
-    let dy = 0, rot = 0;
-    if (run && !e && V.t > 0) { const h = V.t * 13 + p * 2; dy = -Math.abs(Math.sin(h)) * L.size * .16; rot = Math.sin(h * 1) * .12; }
-    if (e) { const u = (V.t - e.a) / (e.b - e.a); if (e.type === "fall") { rot = calm ? 1.4 : Math.min(1, u * 1.8) * Math.PI * 4; dy = -Math.sin(Math.min(1, u * 1.8) * Math.PI) * L.size * .5; } else if (e.type === "nap") rot = 1.35; else rot = -.22; }
-    g.fillStyle = "rgba(50,15,5,.35)"; g.beginPath(); g.ellipse(x, y + L.size * .45, L.size * .42, L.size * .1, 0, 0, 7); g.fill();
-    const c = sprite(ANIMALS[p][0], L.size), w = L.size * 1.4;
-    g.save(); g.translate(x, y + dy); g.rotate(rot); g.scale(-1, 1); g.drawImage(c, -w / 2, -w / 2, w, w); g.restore();
-    if (e && e.type === "nap") { g.fillStyle = "#fff"; g.font = "800 17px sans-serif"; g.textAlign = "center"; g.fillText("Z", x + 18, y - 12 - ((V.t * 20) % 14)); }
+    const c0 = charOf(p), S = L.size;
+    let dy = 0, rot = 0, big = 1, see = 1;
+    const u = e ? (V.t - e.a) / (e.b - e.a) : 0, hump = Math.sin(clamp(u, 0, 1) * Math.PI), spin = Math.min(1, u * 1.8);
+    const still = e && ["nap", "rest", "hit", "fall"].includes(e.k);
+    if (run && !still && V.t > 0) {
+      const h = V.t * c0.gait + p * 2;
+      if (c0.air) { dy = -S * .16 + Math.sin(h) * S * .07; rot = -.06; }
+      else { dy = -Math.abs(Math.sin(h)) * S * (c0.gait < 9 ? .07 : .16); rot = Math.sin(h) * (c0.gait < 9 ? .05 : .12); }
+    } else if (c0.air && !still) dy = -S * .16;
+    if (e) {
+      if (e.k === "hit" || e.k === "fall") { rot = calm ? 1.4 : spin * Math.PI * 4; dy = -Math.sin(spin * Math.PI) * S * .5; }
+      else if (e.k === "nap") rot = 1.35;
+      else if (e.k === "rest") { rot = Math.sin(V.t * 9) * .07; big = .94; }
+      else if (e.k === "dash") rot = -.22;
+      else if (e.k === "slide") { rot = 1.25; dy = S * .12; }
+      else if (e.k === "roll") rot = calm ? 0 : V.t * 16;
+      else if (e.k === "jump") { dy = -hump * S * .95; rot = -.35 + u * .7; }
+      else if (e.k === "fly") { dy = -hump * S * .75; rot = -.18; }
+      else if (e.k === "warp") see = Math.max(.08, Math.abs(u - .5) * 2);
+      else if (e.k === "attack") big = 1 + hump * .45;
+    }
+    g.fillStyle = `rgba(50,15,5,${dy < -S * .3 ? .2 : .35})`; g.beginPath(); g.ellipse(x, y + S * .45, S * (dy < -S * .3 ? .3 : .42), S * .1, 0, 0, 7); g.fill();
+    const c = sprite(c0.e, S), w = S * 1.4 * big;
+    g.save(); g.globalAlpha = see; g.translate(x, y + dy); g.rotate(rot); g.scale(-1, 1); g.drawImage(c, -w / 2, -w / 2, w, w); g.restore();
+    if (e && e.k === "guard") { g.strokeStyle = `rgba(143,240,255,${1 - u})`; g.lineWidth = 5; g.beginPath(); g.arc(x, y + dy, S * (.6 + u * .25), 0, 7); g.stroke(); }
+    if (e && e.k === "nap") { g.fillStyle = "#fff"; g.font = "800 17px sans-serif"; g.textAlign = "center"; g.fillText("Z", x + 18, y - 12 - ((V.t * 20) % 14)); }
+    if (e && e.i) { const k = sprite(e.i, 20); g.drawImage(k, x + S * .32, y - S * .5, 28, 28); }
   }
+  // 妨害が飛んでいくところ
+  V.shots = V.shots.filter(q => V.t < q.b);
+  V.shots.forEach(q => {
+    const u = clamp((V.t - q.a) / (q.b - q.a), 0, 1), k = sprite(q.e, 30);
+    const x = xAt(L, at[q.from]) * (1 - u) + xAt(L, at[q.to]) * u, y = laneY(L, q.from) * (1 - u) + laneY(L, q.to) * u - Math.sin(u * Math.PI) * 30;
+    g.save(); g.translate(x, y); if (!calm) g.rotate(u * 9); g.drawImage(k, -21, -21, 42, 42); g.restore();
+  });
   g.restore();
   // 名前と順位（ゆれや拡大の影響を受けない）
   if (V.zoom > 1.02) return;
@@ -574,7 +707,7 @@ async function play() {
   V = newView(n);
   resize();
   const order = drawOrder(n), k = drawCount(n, C.pick);
-  V.R = makeRace(order, C.pick);
+  V.R = makeRace(order, C.pick, range(n).map(charOf));
   lastNow = performance.now();
   raf = requestAnimationFrame(frame);
   try {
@@ -599,7 +732,7 @@ async function play() {
 async function revealCount(id, n, k) {
   say("さて、何人がおごるのか…");
   put(`<div class="panel"><h2>おごるのは、下位何人？</h2><div class="slot">?</div></div>`);
-  fx.roll(2.6);
+  fx.drum(2.6);
   const s = over.querySelector(".slot");
   for (let i = 0, w = 60; i < 20; i++, w += i > 12 ? 45 : 2) { s.textContent = 1 + (i % (n - 1)); await sleep(w); guard(id); }
   s.textContent = k + "人"; pop(s);
@@ -615,7 +748,7 @@ async function twist(id, order, payers) {
   const i = await new Promise(r => over.querySelectorAll("button").forEach(b => b.onclick = () => r(+b.dataset.i)));
   guard(id);
   const card = cards[i], res = applyTwist(card, order, payers);
-  fx.roll(1.1);
+  fx.drum(1.1);
   put(`<div class="panel"><h2>カードの中身は…</h2><div class="slot">?</div></div>`);
   await sleep(1200); guard(id);
   V.flash = calm ? 0 : .5; shake(12); fx.crash();
@@ -630,9 +763,9 @@ async function twist(id, order, payers) {
   const safe = order.filter(p => !payers.includes(p));
   put(`<div class="panel"><h2>${card === "swap" ? "代わりにおごるのは" : "いっしょにおごるのは"}</h2><div class="slot" style="font-size:clamp(36px,12vw,64px)"></div></div>`);
   const s = over.querySelector(".slot");
-  fx.roll(2);
+  fx.drum(2);
   for (let j = 0, w = 60; j < 18 && safe.length > 1; j++, w += j > 10 ? 40 : 2) { s.textContent = nameOf(safe[j % safe.length]); await sleep(w); guard(id); }
-  s.textContent = ANIMALS[res.target][0] + " " + nameOf(res.target); pop(s);
+  s.textContent = charOf(res.target).e + " " + nameOf(res.target); pop(s);
   fx.crash(); shake(12);
   say(card === "swap" ? `${nameOf(last)}は助かった！ ${nameOf(res.target)}がおごり！` : `${nameOf(res.target)}も、おごり仲間に！`);
   await sleep(2200);
@@ -643,7 +776,7 @@ async function finale(id, order, payers) {
   payers = order.filter(p => payers.includes(p));
   V.mode = "show"; V.parts = []; V.words = [];
   put(`<div class="shout">本日の<br>おごりは…</div>`);
-  say("結果発表！"); fx.roll(1.6);
+  say("結果発表！"); fx.drum(1.6);
   await sleep(1700); guard(id);
   V.flash = calm ? 0 : .6; fx.crash(); fx.fanfare(); confetti(calm ? 20 : 120);
   const total = +C.total || 0, pay = total ? split(total, payers.length) : null;
@@ -651,7 +784,7 @@ async function finale(id, order, payers) {
   say(`${payers.map(nameOf).join("、")}、ごちそうさまです！`);
   put(`<div class="panel ${payers.length > 4 ? "many" : ""}" id="result"><h2>ごちそうさまです！</h2>
     ${total ? `<p>合計 ${yen(total)}を ${payers.length}人で</p>` : ""}
-    <div class="payers">${payers.map((p, i) => `<div class="payer"><i>${ANIMALS[p][0]}</i><b>${esc(nameOf(p))}</b><em>${pay ? yen(pay[i]) : ""}</em></div>`).join("")}</div>
+    <div class="payers">${payers.map((p, i) => `<div class="payer"><i>${charOf(p).e}</i><b>${esc(nameOf(p))}</b><em>${pay ? yen(pay[i]) : ""}</em></div>`).join("")}</div>
     <p class="rank">着順：${order.map((p, i) => `${i + 1}着 ${esc(nameOf(p))}`).join("、")}</p>
     <div class="ends"><button type="button" id="again">もう一度走る</button><button type="button" id="back">設定に戻る</button></div></div>`);
   $("#again").onclick = () => { unlock(); play(); };
@@ -675,18 +808,20 @@ $("#mute").onclick = () => { snd.on = !snd.on; snd.on ? unlock() : rest(); muteL
 function setup(focus) {
   const n = C.names.length;
   C.pick = Math.min(C.pick, n - 1);
+  fixChars();
   save();
   $("#setup").innerHTML = `
     <h1>おごりレース</h1>
-    <p class="intro">動物たちが走って、遅かった人がおごり。</p>
-    <div class="parade" aria-hidden="true">${range(n).map(i => `<span>${ANIMALS[i][0]}</span>`).join("")}</div>
+    <p class="intro">動物や伝説の生き物が走って、遅かった人がおごり。</p>
+    <div class="parade" aria-hidden="true">${range(n).map(i => `<span>${charOf(i).e}</span>`).join("")}</div>
     <form id="f" novalidate>
       <fieldset>
         <div class="count"><span class="label">参加人数</span><div class="step">
           <button type="button" id="less" aria-label="1人減らす" ${n <= MIN ? "disabled" : ""}>−</button><output>${n}人</output>
           <button type="button" id="more" aria-label="1人増やす" ${n >= MAX ? "disabled" : ""}>＋</button></div></div>
-        <div class="names">${C.names.map((v, i) => `<label><span aria-hidden="true">${ANIMALS[i][0]}</span><input type="text" name="n${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}人目の名前" placeholder="${ANIMALS[i][1]}" value="${esc(v)}"></label>`).join("")}</div>
-        <p class="small">名前が空のときは、動物の名前で走ります。</p>
+        <div class="names">${C.names.map((v, i) => `<div><button class="face" type="button" data-i="${i}" aria-label="${i + 1}人目のキャラクターを変える（いまは${charOf(i).n}）"><span aria-hidden="true">${charOf(i).e}</span></button><input type="text" name="n${i}" maxlength="8" autocomplete="off" aria-label="${i + 1}人目の名前" placeholder="${charOf(i).n}" value="${esc(v)}"></div>`).join("")}</div>
+        <div class="under"><p class="small">絵を押すと、キャラクターを変えられます。<br>どれを選んでも、おごりになる確率は同じです。</p>
+          <button class="plain" type="button" id="mix">全員おまかせで選ぶ</button></div>
       </fieldset>
       <fieldset><legend>おごる人数</legend>
         <div class="chips">${range(n).map(k => `<label><input type="radio" name="pick" value="${k}" ${C.pick === k ? "checked" : ""}><span>${k ? k + "人" : "おまかせ"}</span></label>`).join("")}</div>
@@ -712,8 +847,10 @@ function setup(focus) {
   f.oninput = e => { e.target.removeAttribute("aria-invalid"); read(); };
   f.total.onchange = () => f.total.value = digits(f.total.value);
   const size = (b, change) => $(b).onclick = () => { read(); change(); setup(b); };
-  size("#less", () => spare.push(C.names.pop()));
-  size("#more", () => C.names.push(spare.pop() || ""));
+  size("#less", () => spare.push([C.names.pop(), C.chars.pop()]));
+  size("#more", () => { const [name, char] = spare.pop() || ["", ""]; C.names.push(name); C.chars.push(char); });
+  size("#mix", () => C.chars = shuffle(Object.keys(CH)).slice(0, C.names.length));
+  f.querySelectorAll(".face").forEach(b => b.onclick = () => { read(); openPicker(+b.dataset.i); });
   if (focus) ($(focus).disabled ? $(focus === "#less" ? "#more" : "#less") : $(focus)).focus();
   $("#test").onclick = () => {
     const was = snd.on; snd.on = true; muteLabel(); unlock();
@@ -731,6 +868,28 @@ function setup(focus) {
     if (document.activeElement) document.activeElement.blur();
     unlock(); play();
   };
+}
+/* ================= キャラクター選び ================= */
+const picker = $("#picker");
+function openPicker(i) {
+  const list = magic => Object.entries(CH).filter(([, c]) => !!c.magic === magic).map(([id, c]) => {
+    const at = C.chars.indexOf(id);
+    return `<button type="button" data-id="${id}" aria-pressed="${at === i}"><i aria-hidden="true">${c.e}</i><b>${c.n}</b><small>${c.t}</small>${at >= 0 && at !== i ? `<em>${C.names[at] ? esc(C.names[at]) : at + 1 + "人目"}と入れ替え</em>` : ""}</button>`;
+  }).join("");
+  picker.innerHTML = `<div class="pickhead"><h2 id="picktitle">${C.names[i] ? esc(C.names[i]) : i + 1 + "人目"}のキャラクター</h2><button type="button" id="closepick">閉じる</button></div>
+    <div class="pickbody"><p class="small">変わるのは走り方だけです。おごりになる確率は、どれも同じです。</p>
+      <h3>どうぶつ</h3><div class="cast">${list(false)}</div>
+      <h3>伝説・ふしぎな生き物</h3><div class="cast">${list(true)}</div></div>`;
+  picker.showModal();
+  picker.scrollTop = 0;
+  $("#closepick").onclick = () => picker.close();
+  picker.querySelectorAll(".cast button").forEach(b => b.onclick = () => {
+    const id = b.dataset.id, at = C.chars.indexOf(id);
+    if (at >= 0) C.chars[at] = C.chars[i]; // 使っている人がいれば入れ替える
+    C.chars[i] = id;
+    picker.close();
+    setup(`.face[data-i="${i}"]`);
+  });
 }
 muteLabel();
 setup();
